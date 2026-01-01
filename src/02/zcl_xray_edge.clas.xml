@@ -1,0 +1,173 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_CLAS" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <VSEOCLASS>
+    <CLSNAME>ZCL_XRAY_EDGE</CLSNAME>
+    <LANGU>E</LANGU>
+    <DESCRIPT>Call Graph</DESCRIPT>
+    <STATE>1</STATE>
+    <CLSCCINCL>X</CLSCCINCL>
+    <FIXPT>X</FIXPT>
+    <UNICODE>X</UNICODE>
+    <WITH_UNIT_TESTS>X</WITH_UNIT_TESTS>
+   </VSEOCLASS>
+   <DESCRIPTIONS>
+    <SEOCOMPOTX>
+     <CMPNAME>COMPRESS</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Removes duplicates from a range table</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>FOLD</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Collapses paths through specified nodes (Cut node-in-mid)</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>FOLD_PROTECTING</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Protected version of fold operation</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>LEAF</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Identifies leaf nodes in the graph</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Factory method</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>NEXT</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Gets the next connected edges</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>NODE</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Identifies non-leaf nodes in the graph</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>NO_RECURSION</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Removes self-referential edges</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>RANGE_FROM</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Gets unique source nodes &quot;FROM&quot;-nodes</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>RANGE_TO</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Gets unique destination nodes &quot;TO&quot;-nodes</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>ROOT</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Identifies root nodes in the graph</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>SUPERFOLD_PROTECTING</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Combines fold and trim operations while protecting nodes</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>SUPERTRIM_PROTECTING</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Repeatedly applies TRIM_PROTECTING until no more changes</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>TRIM</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Removes unnecessary edges and cleans up the graph</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>TRIM_PROTECTING</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Like TRIM but preserves specified nodes</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>_FOLD_PROTECTING_BAK</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Backup implementation of fold protect</DESCRIPT>
+    </SEOCOMPOTX>
+   </DESCRIPTIONS>
+   <DESCRIPTIONS_SUB>
+    <SEOSUBCOTX>
+     <CMPNAME>FOLD_PROTECTING</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>input list</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FOLD_PROTECTING</CMPNAME>
+     <SCONAME>IT_ALL</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>all edges (whole call-graph)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FOLD_PROTECTING</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>root to start</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FOLD_PROTECTING</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>(result ?)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <SCONAME>RO_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Call Graph</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>SUPERFOLD_PROTECTING</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>input list</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>SUPERFOLD_PROTECTING</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>root</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>SUPERFOLD_PROTECTING</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>result</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>_FOLD_PROTECTING_BAK</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>input list</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>_FOLD_PROTECTING_BAK</CMPNAME>
+     <SCONAME>IT_ALL</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>all edges (whole call-graph)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>_FOLD_PROTECTING_BAK</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>root to start</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>_FOLD_PROTECTING_BAK</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>(result ?)</DESCRIPT>
+    </SEOSUBCOTX>
+   </DESCRIPTIONS_SUB>
+  </asx:values>
+ </asx:abap>
+</abapGit>

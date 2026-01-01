@@ -1,0 +1,99 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_CLAS" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <VSEOCLASS>
+    <CLSNAME>ZCL_LLM_00_EAC_JSON</CLSNAME>
+    <LANGU>E</LANGU>
+    <DESCRIPT>Extract active comments from JSON k/v</DESCRIPT>
+    <STATE>1</STATE>
+    <CLSCCINCL>X</CLSCCINCL>
+    <FIXPT>X</FIXPT>
+    <UNICODE>X</UNICODE>
+    <WITH_UNIT_TESTS>X</WITH_UNIT_TESTS>
+   </VSEOCLASS>
+   <DESCRIPTIONS>
+    <SEOCOMPOTX>
+     <CMPNAME>CLASS_CONSTRUCTOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>CLASS_CONSTRUCTOR</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CONSTRUCTOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>CONSTRUCTOR</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>EXTRACT</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>get list of annotations</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MERGE</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>merge SRC with Extracted Annotations</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>MERGE_T</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>merge SRC with Extracted Annotations</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>set extraction pattern</DESCRIPT>
+    </SEOCOMPOTX>
+   </DESCRIPTIONS>
+   <DESCRIPTIONS_SUB>
+    <SEOSUBCOTX>
+     <CMPNAME>ALIGN</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>string to pad (+ ` ` to the closest pos &gt; 58)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>ALIGN</CMPNAME>
+     <SCONAME>RV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>padded string</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>MERGE</CMPNAME>
+     <SCONAME>IV_APPEND_ZERO_ID_COMMENT</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Boolean Variable (X=True, Space=False)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>MERGE_T</CMPNAME>
+     <SCONAME>IT_SRC</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>MERGE_T</CMPNAME>
+     <SCONAME>IV_APPEND_ZERO_ID_COMMENT</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Boolean Variable (X=True, Space=False)</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <SCONAME>RO_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Extract active comments from xml-like string</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>PAD</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>num of spaces</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>PAD</CMPNAME>
+     <SCONAME>RV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>padded string</DESCRIPT>
+    </SEOSUBCOTX>
+   </DESCRIPTIONS_SUB>
+  </asx:values>
+ </asx:abap>
+</abapGit>

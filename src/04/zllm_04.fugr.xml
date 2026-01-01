@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_FUGR" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <AREAT>ZLLM_04 FUGR</AREAT>
+   <INCLUDES>
+    <SOBJ_NAME>LZLLM_04F01</SOBJ_NAME>
+    <SOBJ_NAME>LZLLM_04TOP</SOBJ_NAME>
+    <SOBJ_NAME>SAPLZLLM_04</SOBJ_NAME>
+   </INCLUDES>
+   <FUNCTIONS>
+    <item>
+     <FUNCNAME>ZLLM_04_CALL_FUNC</FUNCNAME>
+     <SHORT_TEXT>Call Top-Include Form</SHORT_TEXT>
+     <IMPORT>
+      <RSIMP>
+       <PARAMETER>IS_</PARAMETER>
+       <OPTIONAL>X</OPTIONAL>
+       <REFERENCE>X</REFERENCE>
+       <TYP>TADIR</TYP>
+      </RSIMP>
+     </IMPORT>
+     <CHANGING>
+      <RSCHA>
+       <PARAMETER>CS_</PARAMETER>
+       <OPTIONAL>X</OPTIONAL>
+       <REFERENCE>X</REFERENCE>
+       <TYP>TADIR</TYP>
+      </RSCHA>
+     </CHANGING>
+     <EXPORT>
+      <RSEXP>
+       <PARAMETER>ES_</PARAMETER>
+       <REFERENCE>X</REFERENCE>
+       <TYP>TADIR</TYP>
+      </RSEXP>
+     </EXPORT>
+     <TABLES>
+      <RSTBL>
+       <PARAMETER>IT</PARAMETER>
+       <DBSTRUCT>TADIR</DBSTRUCT>
+       <OPTIONAL>X</OPTIONAL>
+      </RSTBL>
+     </TABLES>
+     <DOCUMENTATION>
+      <RSFDO>
+       <PARAMETER>IS_</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Directory of Repository Objects</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>ES_</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Directory of Repository Objects</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>IT</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Directory of Repository Objects</STEXT>
+      </RSFDO>
+      <RSFDO>
+       <PARAMETER>CS_</PARAMETER>
+       <KIND>P</KIND>
+       <STEXT>Directory of Repository Objects</STEXT>
+      </RSFDO>
+     </DOCUMENTATION>
+    </item>
+    <item>
+     <FUNCNAME>ZLLM_04_CALL_LOCAL_FORM</FUNCNAME>
+     <SHORT_TEXT>Call Local Form</SHORT_TEXT>
+    </item>
+    <item>
+     <FUNCNAME>ZLLM_04_CALL_TOP_FORM</FUNCNAME>
+     <SHORT_TEXT>Call Top-Include Form</SHORT_TEXT>
+    </item>
+   </FUNCTIONS>
+  </asx:values>
+ </asx:abap>
+</abapGit>

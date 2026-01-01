@@ -1,0 +1,175 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_CLAS" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <VSEOCLASS>
+    <CLSNAME>ZCL_LLM_00_CODE_UNIT</CLSNAME>
+    <LANGU>E</LANGU>
+    <DESCRIPT>ABAP Source Code Services</DESCRIPT>
+    <STATE>1</STATE>
+    <CLSCCINCL>X</CLSCCINCL>
+    <FIXPT>X</FIXPT>
+    <UNICODE>X</UNICODE>
+    <WITH_UNIT_TESTS>X</WITH_UNIT_TESTS>
+   </VSEOCLASS>
+   <DESCRIPTIONS>
+    <SEOCOMPOTX>
+     <CMPNAME>CLASS_CONSTRUCTOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>CLASS_CONSTRUCTOR</DESCRIPT>
+    </SEOCOMPOTX>
+    <SEOCOMPOTX>
+     <CMPNAME>CONSTRUCTOR</CMPNAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>CONSTRUCTOR</DESCRIPT>
+    </SEOCOMPOTX>
+   </DESCRIPTIONS>
+   <DESCRIPTIONS_SUB>
+    <SEOSUBCOTX>
+     <CMPNAME>COMPRESS</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Method name</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>COMPRESS</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CONSTRUCTOR</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT</CMPNAME>
+     <SCONAME>IV_START</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>What token are we filtering</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT</CMPNAME>
+     <SCONAME>RS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_COUNT</CMPNAME>
+     <SCONAME>ITR_TOKEN_TEXT</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>token &lt;text&gt; (ie: method &lt;name&gt; )</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_COUNT</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Source Code</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_COUNT</CMPNAME>
+     <SCONAME>IV_TOKEN_START</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>What token are we filtering</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_COUNT</CMPNAME>
+     <SCONAME>RV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_SRC</CMPNAME>
+     <SCONAME>RS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>CUT_SRC_WITH_FRAME</CMPNAME>
+     <SCONAME>RS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FILTER</CMPNAME>
+     <SCONAME>ITR_TOKEN</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>What token are we filtering</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FILTER</CMPNAME>
+     <SCONAME>ITR_TOKEN_TEXT</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>token &lt;text&gt; (ie: method &lt;name&gt; )</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FILTER</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Source Code</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>FILTER</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>GET_CURRENT_STATEMENT</CMPNAME>
+     <SCONAME>IV_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>token index</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>GET_CURRENT_STATEMENT</CMPNAME>
+     <SCONAME>RS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Description of an ABAP source analysis statement</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>NEW</CMPNAME>
+     <SCONAME>RO_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>ABAP Source Code Services</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>NEW_FROM_STRING</CMPNAME>
+     <SCONAME>RO_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>ABAP Source Code Services</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>SCAN</CMPNAME>
+     <SCONAME>IT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Method name</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>STATEMENT_TO_STRING</CMPNAME>
+     <SCONAME>IS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Description of an ABAP source analysis statement</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>STATEMENT_TO_STRING_WITH_TERM</CMPNAME>
+     <SCONAME>IS_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Description of an ABAP source analysis statement</DESCRIPT>
+    </SEOSUBCOTX>
+    <SEOSUBCOTX>
+     <CMPNAME>STATEMENT_TO_STRING_WITH_TERM</CMPNAME>
+     <SCONAME>RT_</SCONAME>
+     <LANGU>E</LANGU>
+     <DESCRIPT>Character Type Table</DESCRIPT>
+    </SEOSUBCOTX>
+   </DESCRIPTIONS_SUB>
+  </asx:values>
+ </asx:abap>
+</abapGit>
