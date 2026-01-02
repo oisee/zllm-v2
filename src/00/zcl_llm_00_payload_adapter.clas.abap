@@ -22,7 +22,6 @@ CLASS ZCL_LLM_00_PAYLOAD_ADAPTER IMPLEMENTATION.
 
 
   METHOD new.
-
     CASE io_llm->get_config( )-model_type.
       WHEN zcl_llm_00_predictoken=>gc_llm_type-gpt_reasoning.
         ro_ = zcl_llm_00_payload_adapter_o3=>new( io_llm ).
@@ -31,6 +30,22 @@ CLASS ZCL_LLM_00_PAYLOAD_ADAPTER IMPLEMENTATION.
       WHEN OTHERS.
         ro_ = zcl_llm_00_payload_adapter_4o=>new( io_llm ).
     ENDCASE.
-
   ENDMETHOD.
+
+  METHOD zif_llm_00_payload_adapter~input.
+    " This class is a factory - should not be called directly
+  ENDMETHOD.
+
+  METHOD zif_llm_00_payload_adapter~input_with_tools.
+    " This class is a factory - should not be called directly
+  ENDMETHOD.
+
+  METHOD zif_llm_00_payload_adapter~output.
+    " This class is a factory - should not be called directly
+  ENDMETHOD.
+
+  METHOD zif_llm_00_payload_adapter~output_response.
+    " This class is a factory - should not be called directly
+  ENDMETHOD.
+
 ENDCLASS.

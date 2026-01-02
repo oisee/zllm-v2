@@ -10,10 +10,25 @@ CLASS zcl_llm_00_claude_out DEFINITION
     ALIASES to_json
       FOR zif_llm_00_json~to_json .
 
+    " Tool use content block (when Claude calls a tool)
+    TYPES:
+      BEGIN OF ts_tool_use_block,
+        type  TYPE string,  " 'tool_use'
+        id    TYPE string,  " tool call ID
+        name  TYPE string,  " tool name
+        input TYPE string,  " JSON arguments (serialized)
+      END OF ts_tool_use_block .
+    TYPES:
+      tt_tool_use TYPE STANDARD TABLE OF ts_tool_use_block WITH DEFAULT KEY .
+
     TYPES:
       BEGIN OF ts_claude_content_block,
-        type TYPE string,
-        text TYPE string,
+        type  TYPE string,
+        text  TYPE string,
+        " Tool use fields (populated when type = 'tool_use')
+        id    TYPE string,
+        name  TYPE string,
+        input TYPE string,
       END OF ts_claude_content_block .
     TYPES:
       tt_claude_content TYPE STANDARD TABLE OF ts_claude_content_block WITH DEFAULT KEY .
@@ -56,6 +71,15 @@ CLASS zcl_llm_00_claude_out DEFINITION
       RETURNING
         VALUE(rs_) TYPE ts_ .
     METHODS get_reply
+      RETURNING
+        VALUE(rv_) TYPE string .
+    METHODS has_tool_calls
+      RETURNING
+        VALUE(rv_) TYPE abap_bool .
+    METHODS get_tool_calls
+      RETURNING
+        VALUE(rt_) TYPE zif_llm_00_tool=>tt_tool_calls .
+    METHODS get_stop_reason
       RETURNING
         VALUE(rv_) TYPE string .
   PROTECTED SECTION.
@@ -121,5 +145,36 @@ CLASS ZCL_LLM_00_CLAUDE_OUT IMPLEMENTATION.
 
   METHOD zif_llm_00_json~to_json.
     rv_ = zcl_llm_00_json=>to_json( ms_ ).
+  ENDMETHOD.
+
+
+  METHOD has_tool_calls.
+    " Check if any content block is a tool_use
+    LOOP AT ms_-content INTO DATA(ls_content).
+      IF ls_content-type = 'tool_use'.
+        rv_ = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+    rv_ = abap_false.
+  ENDMETHOD.
+
+
+  METHOD get_tool_calls.
+    " Extract tool calls from content blocks
+    LOOP AT ms_-content INTO DATA(ls_content).
+      IF ls_content-type = 'tool_use'.
+        APPEND VALUE #(
+          id        = ls_content-id
+          name      = ls_content-name
+          arguments = ls_content-input
+        ) TO rt_.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD get_stop_reason.
+    rv_ = ms_-stop_reason.
   ENDMETHOD.
 ENDCLASS.

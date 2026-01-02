@@ -18,11 +18,28 @@ INTERFACE zif_llm_00_types
       name      TYPE string,
       arguments TYPE string,
     END OF ts_function_call .
+
+  " OpenAI tool_calls format (newer API)
+  TYPES:
+    BEGIN OF ts_tool_call_function,
+      name      TYPE string,
+      arguments TYPE string,
+    END OF ts_tool_call_function .
+  TYPES:
+    BEGIN OF ts_openai_tool_call,
+      id       TYPE string,
+      type     TYPE string,  " 'function'
+      function TYPE ts_tool_call_function,
+    END OF ts_openai_tool_call .
+  TYPES:
+    tt_openai_tool_calls TYPE STANDARD TABLE OF ts_openai_tool_call WITH DEFAULT KEY .
+
   TYPES:
     BEGIN OF ts_message_out,
       role          TYPE string,
       content       TYPE string,
-      function_call TYPE ts_function_call, "ts_function_call,
+      function_call TYPE ts_function_call,
+      tool_calls    TYPE tt_openai_tool_calls,
     END OF ts_message_out .
   TYPES:
     BEGIN OF ts_choices,

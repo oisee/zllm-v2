@@ -10,6 +10,41 @@ CLASS zcl_llm_00_claude_in DEFINITION
     ALIASES get_json
       FOR zif_llm_00_json~to_json .
 
+    " Tool definition for Claude API
+    TYPES:
+      BEGIN OF ts_tool_property,
+        name        TYPE string,
+        type        TYPE string,
+        description TYPE string,
+      END OF ts_tool_property .
+    TYPES:
+      tt_tool_property TYPE STANDARD TABLE OF ts_tool_property WITH DEFAULT KEY .
+    TYPES:
+      BEGIN OF ts_input_schema,
+        type       TYPE string,  " 'object'
+        properties TYPE string,  " JSON object (serialized)
+        required   TYPE string,  " JSON array (serialized)
+      END OF ts_input_schema .
+    TYPES:
+      BEGIN OF ts_claude_tool,
+        name         TYPE string,
+        description  TYPE string,
+        input_schema TYPE ts_input_schema,
+      END OF ts_claude_tool .
+    TYPES:
+      tt_claude_tool TYPE STANDARD TABLE OF ts_claude_tool WITH DEFAULT KEY .
+
+    " Message content block (for multi-part messages)
+    TYPES:
+      BEGIN OF ts_content_block,
+        type         TYPE string,  " 'text', 'tool_use', 'tool_result'
+        text         TYPE string,  " for type='text'
+        tool_use_id  TYPE string,  " for type='tool_result'
+        content      TYPE string,  " for type='tool_result'
+      END OF ts_content_block .
+    TYPES:
+      tt_content_block TYPE STANDARD TABLE OF ts_content_block WITH DEFAULT KEY .
+
     TYPES:
       BEGIN OF ts_claude_message,
         role    TYPE string,
@@ -24,6 +59,7 @@ CLASS zcl_llm_00_claude_in DEFINITION
         max_tokens  TYPE i,
         system      TYPE string,
         messages    TYPE tt_claude_message,
+        tools       TYPE tt_claude_tool,
         temperature TYPE p LENGTH 3 DECIMALS 2,
         stream      TYPE abap_bool,
       END OF ts_claude_request .

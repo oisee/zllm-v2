@@ -42,6 +42,15 @@ CLASS zcl_llm_00_chat_out DEFINITION
     METHODS get_function_name
       RETURNING
         VALUE(rv_) TYPE string .
+    METHODS has_tool_calls
+      RETURNING
+        VALUE(rv_) TYPE abap_bool .
+    METHODS get_tool_calls
+      RETURNING
+        VALUE(rt_) TYPE zif_llm_00_tool=>tt_tool_calls .
+    METHODS get_finish_reason
+      RETURNING
+        VALUE(rv_) TYPE string .
   PROTECTED SECTION.
   PRIVATE SECTION.
     DATA gv_msg TYPE string .
@@ -129,5 +138,31 @@ CLASS zcl_llm_00_chat_out IMPLEMENTATION.
 
   METHOD zif_llm_00_json~to_json.
     rv_ = zcl_llm_00_json=>to_json( ms_ ).
+  ENDMETHOD.
+
+
+  METHOD has_tool_calls.
+    " Check if response contains tool_calls
+    DATA(ls_choice) = VALUE #( ms_-choices[ 1 ] OPTIONAL ).
+    rv_ = boolc( ls_choice-message-tool_calls IS NOT INITIAL ).
+  ENDMETHOD.
+
+
+  METHOD get_tool_calls.
+    " Extract tool calls and convert to common format
+    DATA(ls_choice) = VALUE #( ms_-choices[ 1 ] OPTIONAL ).
+
+    LOOP AT ls_choice-message-tool_calls INTO DATA(ls_tc).
+      APPEND VALUE #(
+        id        = ls_tc-id
+        name      = ls_tc-function-name
+        arguments = ls_tc-function-arguments
+      ) TO rt_.
+    ENDLOOP.
+  ENDMETHOD.
+
+
+  METHOD get_finish_reason.
+    rv_ = VALUE #( ms_-choices[ 1 ]-finish_reason OPTIONAL ).
   ENDMETHOD.
 ENDCLASS.

@@ -57,4 +57,19 @@ CLASS ZCL_LLM_00_PAYLOAD_ADAPTER_O3 IMPLEMENTATION.
     rv_ = lo_reasoning_out->get_reply( ).
 
   ENDMETHOD.
+
+
+  METHOD zif_llm_00_payload_adapter~input_with_tools.
+    " Reasoning models (o1/o3) may have limited tool support
+    " For now, delegate to standard input (tools will be ignored)
+    ro_ = zif_llm_00_payload_adapter~input(
+      it_msg = it_msg
+      iv_json = iv_json
+    ).
+  ENDMETHOD.
+
+
+  METHOD zif_llm_00_payload_adapter~output_response.
+    ro_ = zcl_llm_00_reasoning_out=>new_from_json( iv_ ).
+  ENDMETHOD.
 ENDCLASS.
