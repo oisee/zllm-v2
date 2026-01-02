@@ -4,6 +4,7 @@
 *& Demonstrates the Tool Layer for LLM interactions
 *& - Tool registration (Function Module wrapper)
 *& - Tool registration (Static Method wrapper)
+*& - Tool registration (Custom stateful tools)
 *& - Tool execution via Executor (agent loop)
 *& - Trace logging
 *&---------------------------------------------------------------------*
@@ -31,6 +32,11 @@ SELECTION-SCREEN BEGIN OF BLOCK b4 WITH FRAME TITLE lv_t4.
   PARAMETERS: p_mth2 TYPE seocpdname.
 SELECTION-SCREEN END OF BLOCK b4.
 
+SELECTION-SCREEN BEGIN OF BLOCK b5 WITH FRAME TITLE lv_t5.
+  PARAMETERS: p_cntr AS CHECKBOX DEFAULT ' '.  " Counter tool
+  PARAMETERS: p_note AS CHECKBOX DEFAULT ' '.  " Notepad tool
+SELECTION-SCREEN END OF BLOCK b5.
+
 SELECTION-SCREEN BEGIN OF BLOCK b3 WITH FRAME TITLE lv_t3.
   PARAMETERS: p_maxitr TYPE i DEFAULT 5.
   PARAMETERS: p_trace  TYPE i DEFAULT 2.  " 1=basic, 2=tools, 3=detail
@@ -45,6 +51,7 @@ INITIALIZATION.
   lv_t2 = 'Tools (Function Modules)'.
   lv_t3 = 'Execution Options'.
   lv_t4 = 'Tools (Static Methods)'.
+  lv_t5 = 'Custom Stateful Tools'.
 
 *----------------------------------------------------------------------*
 * Main Logic
@@ -111,6 +118,14 @@ START-OF-SELECTION.
       ENDIF.
       IF p_cls2 IS NOT INITIAL AND p_mth2 IS NOT INITIAL.
         lo_registry->register_method( iv_class = p_cls2 iv_method = p_mth2 ).
+      ENDIF.
+
+      " Register Custom Stateful Tools
+      IF p_cntr = abap_true.
+        lo_registry->register( NEW zcl_llm_00_tool_counter( ) ).
+      ENDIF.
+      IF p_note = abap_true.
+        lo_registry->register( NEW zcl_llm_00_tool_notepad( ) ).
       ENDIF.
 
       cl_demo_output=>write_text( |Registered Tools: { lo_registry->count( ) }| ).
