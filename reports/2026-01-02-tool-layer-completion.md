@@ -2,7 +2,7 @@
 
 **Date:** 2026-01-02
 **Package:** $ZLLM_00
-**Status:** Phase 1 Complete
+**Status:** Phase 1+2 Complete (Custom Tools Added)
 
 ---
 
@@ -11,6 +11,7 @@
 Successfully completed the foundational Tool Layer for the ABAP LLM framework. The system now supports:
 - **Function Module tools** with full BAPI support (TABLES parameters)
 - **Static Method tools** using RTTI for parameter introspection
+- **Custom stateful tools** via simple abstract base class
 - **Multi-provider support** (Claude and OpenAI/GPT)
 - **Agent loop execution** with tool chaining
 
@@ -32,6 +33,9 @@ Successfully completed the foundational Tool Layer for the ABAP LLM framework. T
 | `ZCL_LLM_00_TOOL_REGISTRY` | Class | Tool management and JSON generation |
 | `ZCL_LLM_00_EXECUTOR` | Class | Agent loop for Claude and OpenAI |
 | `ZCL_LLM_00_JSON_RAW` | Class | Raw JSON wrapper for ZIF_LLM_00_JSON |
+| `ZCL_LLM_00_TOOL_CUSTOM` | Class | Abstract base for custom stateful tools |
+| `ZCL_LLM_00_TOOL_COUNTER` | Class | Example: stateful counter tool |
+| `ZCL_LLM_00_TOOL_NOTEPAD` | Class | Example: stateful notepad tool |
 | `ZLLM_00_TOOL_DEMO` | Report | Demo program for tool execution |
 
 ### Modified Objects
@@ -98,7 +102,30 @@ DATA(ls_result) = lo_executor->run(
 " - Iteration control and error handling
 ```
 
-### 4. Tool Registry (`ZCL_LLM_00_TOOL_REGISTRY`)
+### 4. Custom Stateful Tools (`ZCL_LLM_00_TOOL_CUSTOM`)
+
+```abap
+" Simple abstract base class - just 4 methods to implement!
+CLASS zcl_my_tool DEFINITION INHERITING FROM zcl_llm_00_tool_custom.
+  PROTECTED SECTION.
+    METHODS get_name        REDEFINITION.  " Tool name
+    METHODS get_description REDEFINITION.  " Tool description
+    METHODS define_params   REDEFINITION.  " Call add_param() here
+    METHODS execute         REDEFINITION.  " Your logic here
+  PRIVATE SECTION.
+    DATA mv_state TYPE i.  " <-- STATE = instance variable
+ENDCLASS.
+
+" Register instance (state persists across calls)
+lo_registry->register( NEW zcl_my_tool( ) ).
+
+" Helpers provided:
+" - add_param( iv_name, iv_type, iv_desc, iv_required )
+" - get_arg( ), get_arg_int( ), get_arg_bool( )
+" - fail( iv_msg ) - for error handling
+```
+
+### 5. Tool Registry (`ZCL_LLM_00_TOOL_REGISTRY`)
 
 ```abap
 DATA(lo_registry) = zcl_llm_00_tool_registry=>new( ).
@@ -192,9 +219,11 @@ lv_openai_json = lo_registry->get_tools_json_openai( ).
 
 ---
 
-## Next Steps (Phase 2)
+## Next Steps (Phase 3)
 
-- [ ] `ZCL_LLM_00_TOOL_CUSTOM` - Abstract base for custom tools
+- [x] `ZCL_LLM_00_TOOL_CUSTOM` - Abstract base for custom tools ✓
+- [x] `ZCL_LLM_00_TOOL_COUNTER` - Example stateful counter ✓
+- [x] `ZCL_LLM_00_TOOL_NOTEPAD` - Example stateful notepad ✓
 - [ ] Multi-agent orchestration
 - [ ] Supervisor pattern
 - [ ] Progress monitoring with user interaction
@@ -219,6 +248,9 @@ $ZLLM_00/
 │   ├── ZCL_LLM_00_TOOL_REGISTRY
 │   ├── ZCL_LLM_00_EXECUTOR
 │   ├── ZCL_LLM_00_JSON_RAW
+│   ├── ZCL_LLM_00_TOOL_CUSTOM
+│   ├── ZCL_LLM_00_TOOL_COUNTER
+│   ├── ZCL_LLM_00_TOOL_NOTEPAD
 │   ├── ZCL_LLM_00_PAYLOAD_ADAPTER_CL (modified)
 │   └── ZCL_LLM_00_PAYLOAD_ADAPTER_4O (modified)
 └── Programs
