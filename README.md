@@ -2,11 +2,14 @@
 
 ABAP LLM Framework with Tool Calling and Research Agent capabilities.
 
+**Release v1.0.0** - 2026-01-03
+
 ## Features
 
 - **Multi-Provider Support**: Claude, OpenAI/GPT, Ollama (local models)
 - **Tool Layer**: Function Modules, Static Methods, Custom Tools
-- **Research Agent**: Autonomous codebase investigation
+- **Research Agent**: Autonomous codebase investigation with 9 built-in tools
+- **Dictionary Tools**: Table structure, data queries, CDS view analysis
 - **Trace & Persistence**: Full conversation logging with BIN/file storage
 - **Caching**: Request/response caching with Q-A pair storage
 
@@ -30,7 +33,12 @@ $ZLLM_00/
 │   ├── ZCL_LLM_00_AGENT_T_SEARCH - Search objects tool
 │   ├── ZCL_LLM_00_AGENT_T_SOURCE - Read source code tool
 │   ├── ZCL_LLM_00_AGENT_T_CALLERS - Where-used analysis
-│   └── ZCL_LLM_00_AGENT_T_CALLEES - Dependency analysis
+│   ├── ZCL_LLM_00_AGENT_T_CALLEES - Dependency analysis
+│   ├── ZCL_LLM_00_AGENT_T_TABLE  - Table/structure/DTEL definition
+│   ├── ZCL_LLM_00_AGENT_T_QUERY  - Query table data (SELECT)
+│   ├── ZCL_LLM_00_AGENT_T_CDS    - CDS view source & dependencies
+│   ├── ZCL_LLM_00_AGENT_T_FINDING - Record findings
+│   └── ZCL_LLM_00_AGENT_T_DOC    - Generate documentation
 ├── Persistence
 │   ├── ZCL_LLM_00_TRACE          - Trace with BIN/file persistence
 │   ├── ZCL_LLM_00_CACHE          - Request/response cache
@@ -39,6 +47,22 @@ $ZLLM_00/
     ├── ZLLM_00_TOOL_DEMO         - Tool layer demo
     └── ZLLM_00_AGENT_DEMO        - Research agent demo
 ```
+
+## Agent Tools
+
+The Research Agent has **9 built-in tools**:
+
+| Tool | Description |
+|------|-------------|
+| `search_object` | Find ABAP objects by name pattern (wildcards supported) |
+| `get_source` | Read source code of programs, classes, functions, interfaces |
+| `get_callers` | Where-used analysis (who calls this object) |
+| `get_callees` | Dependency analysis (what does this object call) |
+| `get_table` | Get table/structure/data element definition from DDIC |
+| `query_table` | Query data from tables (SELECT with WHERE clause) |
+| `get_cds` | Get CDS view DDL source and base object dependencies |
+| `add_finding` | Record important discoveries during investigation |
+| `create_doc` | Generate markdown documentation |
 
 ## Quick Start
 
@@ -85,8 +109,10 @@ The agent will:
 1. Search for objects matching the pattern
 2. Read source code of key classes
 3. Analyze callers/callees
-4. Record findings
-5. Generate markdown documentation
+4. **Query table structures and data**
+5. **Analyze CDS views**
+6. Record findings
+7. Generate markdown documentation
 
 ## Ollama Model Compatibility
 
@@ -96,10 +122,10 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 
 | Model | Tool Calling | Quality | Notes |
 |-------|-------------|---------|-------|
-| **qwen3** | ✅ | Excellent | Best for agents |
-| **gpt-oss:20b** | ✅ | Good | OpenAI open-weight |
-| **llama3.1:8b** | ✅ | Good | Efficient |
-| **mistral:7b** | ✅ | Good | Lightweight |
+| **qwen3** | Excellent | Best for agents |
+| **gpt-oss:20b** | Good | OpenAI open-weight |
+| **llama3.1:8b** | Good | Efficient |
+| **mistral:7b** | Good | Lightweight |
 
 ### Quick Test
 
@@ -123,6 +149,7 @@ python3 test_ollama_tools.py
 - [Research Agent Implementation](reports/2026-01-03-001-research-agent-implementation.md)
 - [Trace & Q-A Persistence](reports/2026-01-03-002-trace-qa-persistence.md)
 - [Cache Q Field](reports/2026-01-03-003-cache-q-field.md)
+- [**Dictionary Tools Release**](reports/2026-01-03-005-dictionary-tools-release.md)
 
 ## License
 
