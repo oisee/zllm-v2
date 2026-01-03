@@ -297,19 +297,33 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
       lv_resp = mo_llm->a( lo_resp ).
       mo_trace->out( iv_ = lv_resp iv_id = 'assistant' ).
 
-      " Parse response
-      DATA ls_response TYPE ts_oai_response.
-      zcl_llm_00_json=>from_json( EXPORTING json = lv_resp CHANGING data = ls_response ).
+      " Detect if Ollama format (has "message" at root, not "choices")
+      DATA(lv_is_ollama) = xsdbool( lv_resp CS '"message":' AND lv_resp NS '"choices":' ).
 
-      " Get first choice
-      IF ls_response-choices IS INITIAL.
-        rs_-answer = 'No response from LLM'.
-        EXIT.
+      " Parse response - handle both OpenAI and Ollama formats
+      DATA lv_has_tool_calls TYPE abap_bool.
+      DATA lv_content TYPE string.
+
+      IF lv_is_ollama = abap_true.
+        " Ollama format: message.tool_calls directly
+        lv_has_tool_calls = xsdbool( lv_resp CS '"tool_calls":' AND lv_use_tools = abap_true ).
+        " Extract content from Ollama response
+        FIND FIRST OCCURRENCE OF REGEX '"content"\s*:\s*"([^"]*)"' IN lv_resp SUBMATCHES lv_content.
+      ELSE.
+        " OpenAI format: choices[0].message
+        DATA ls_response TYPE ts_oai_response.
+        zcl_llm_00_json=>from_json( EXPORTING json = lv_resp CHANGING data = ls_response ).
+        IF ls_response-choices IS INITIAL.
+          rs_-answer = 'No response from LLM'.
+          EXIT.
+        ENDIF.
+        DATA(ls_choice) = ls_response-choices[ 1 ].
+        lv_has_tool_calls = xsdbool( ls_choice-finish_reason = 'tool_calls' AND lv_use_tools = abap_true ).
+        lv_content = ls_choice-message-content.
       ENDIF.
-      DATA(ls_choice) = ls_response-choices[ 1 ].
 
       " Check if tool calls needed
-      IF ls_choice-finish_reason = 'tool_calls' AND lv_use_tools = abap_true.
+      IF lv_has_tool_calls = abap_true.
         DATA(lt_calls) = parse_tool_calls_openai( lv_resp ).
 
         IF lt_calls IS INITIAL.
@@ -389,30 +403,90 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD parse_tool_calls_openai.
-    DATA: ls_response TYPE ts_oai_response,
-          ls_call     TYPE zif_llm_00_tool=>ts_tool_call.
+    DATA: ls_call TYPE zif_llm_00_tool=>ts_tool_call.
 
-    zcl_llm_00_json=>from_json(
-      EXPORTING json = iv_
-      CHANGING  data = ls_response
-    ).
+    " Detect Ollama vs OpenAI format
+    DATA(lv_is_ollama) = xsdbool( iv_ CS '"message":' AND iv_ NS '"choices":' ).
 
-    IF ls_response-choices IS INITIAL.
-      RETURN.
-    ENDIF.
+    IF lv_is_ollama = abap_true.
+      " Ollama format: parse tool_calls from message directly
+      " Use regex to extract tool calls since arguments is an object
+      DATA lv_offset TYPE i VALUE 0.
+      DATA lv_id TYPE string.
+      DATA lv_name TYPE string.
 
-    DATA(ls_choice) = ls_response-choices[ 1 ].
+      WHILE lv_offset < strlen( iv_ ).
+        " Find next tool call id
+        FIND FIRST OCCURRENCE OF REGEX '"id"\s*:\s*"([^"]+)"' IN iv_+lv_offset SUBMATCHES lv_id.
+        IF sy-subrc <> 0. EXIT. ENDIF.
 
-    LOOP AT ls_choice-message-tool_calls INTO DATA(ls_tc).
-      CLEAR ls_call.
-      ls_call-id        = ls_tc-id.
-      ls_call-name      = ls_tc-function-name.
-      ls_call-arguments = ls_tc-function-arguments.
+        " Find function name after this id
+        DATA(lv_remaining) = iv_+lv_offset.
+        FIND FIRST OCCURRENCE OF REGEX '"name"\s*:\s*"([^"]+)"' IN lv_remaining SUBMATCHES lv_name.
+        IF sy-subrc <> 0. EXIT. ENDIF.
 
-      IF ls_call-name IS NOT INITIAL.
-        APPEND ls_call TO rt_.
+        " Extract arguments as JSON object
+        DATA lv_args_start TYPE i.
+        DATA lv_args_end TYPE i.
+        DATA lv_depth TYPE i.
+        FIND '"arguments"' IN lv_remaining MATCH OFFSET lv_args_start.
+        IF sy-subrc = 0.
+          " Find opening brace
+          lv_args_start = lv_args_start + 12.
+          WHILE lv_args_start < strlen( lv_remaining ) AND lv_remaining+lv_args_start(1) <> '{'.
+            lv_args_start = lv_args_start + 1.
+          ENDWHILE.
+          " Find matching closing brace
+          lv_depth = 1.
+          lv_args_end = lv_args_start.
+          WHILE lv_args_end < strlen( lv_remaining ) - 1 AND lv_depth > 0.
+            lv_args_end = lv_args_end + 1.
+            CASE lv_remaining+lv_args_end(1).
+              WHEN '{'. lv_depth = lv_depth + 1.
+              WHEN '}'. lv_depth = lv_depth - 1.
+            ENDCASE.
+          ENDWHILE.
+          DATA(lv_args_len) = lv_args_end - lv_args_start + 1.
+          ls_call-arguments = lv_remaining+lv_args_start(lv_args_len).
+        ELSE.
+          ls_call-arguments = '{}'.
+        ENDIF.
+
+        ls_call-id = lv_id.
+        ls_call-name = lv_name.
+        IF ls_call-name IS NOT INITIAL.
+          APPEND ls_call TO rt_.
+        ENDIF.
+
+        " Move offset past this tool call
+        lv_offset = lv_offset + lv_args_end + 1.
+      ENDWHILE.
+
+    ELSE.
+      " OpenAI format
+      DATA ls_response TYPE ts_oai_response.
+      zcl_llm_00_json=>from_json(
+        EXPORTING json = iv_
+        CHANGING  data = ls_response
+      ).
+
+      IF ls_response-choices IS INITIAL.
+        RETURN.
       ENDIF.
-    ENDLOOP.
+
+      DATA(ls_choice) = ls_response-choices[ 1 ].
+
+      LOOP AT ls_choice-message-tool_calls INTO DATA(ls_tc).
+        CLEAR ls_call.
+        ls_call-id        = ls_tc-id.
+        ls_call-name      = ls_tc-function-name.
+        ls_call-arguments = ls_tc-function-arguments.
+
+        IF ls_call-name IS NOT INITIAL.
+          APPEND ls_call TO rt_.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
   ENDMETHOD.
 
   METHOD extract_content_json.
@@ -468,14 +542,47 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD extract_text_openai.
-    DATA ls_response TYPE ts_oai_response.
-    zcl_llm_00_json=>from_json(
-      EXPORTING json = iv_
-      CHANGING  data = ls_response
-    ).
+    " Detect Ollama vs OpenAI format
+    DATA(lv_is_ollama) = xsdbool( iv_ CS '"message":' AND iv_ NS '"choices":' ).
 
-    IF ls_response-choices IS NOT INITIAL.
-      rv_ = ls_response-choices[ 1 ]-message-content.
+    IF lv_is_ollama = abap_true.
+      " Ollama format: extract content from message directly
+      FIND FIRST OCCURRENCE OF REGEX '"content"\s*:\s*"([^"]*)"' IN iv_ SUBMATCHES rv_.
+      " Handle empty content (when tool calls only)
+      IF rv_ IS INITIAL.
+        " Check if there's multiline content
+        DATA lv_start TYPE i.
+        DATA lv_end TYPE i.
+        FIND '"content":' IN iv_ MATCH OFFSET lv_start.
+        IF sy-subrc = 0.
+          lv_start = lv_start + 10.
+          " Skip whitespace and find opening quote
+          WHILE lv_start < strlen( iv_ ) AND iv_+lv_start(1) CA ' `:'.
+            lv_start = lv_start + 1.
+          ENDWHILE.
+          IF lv_start < strlen( iv_ ) AND iv_+lv_start(1) = '"'.
+            lv_start = lv_start + 1.
+            lv_end = lv_start.
+            WHILE lv_end < strlen( iv_ ) AND iv_+lv_end(1) <> '"'.
+              lv_end = lv_end + 1.
+            ENDWHILE.
+            DATA(lv_len) = lv_end - lv_start.
+            IF lv_len > 0.
+              rv_ = iv_+lv_start(lv_len).
+            ENDIF.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+    ELSE.
+      " OpenAI format
+      DATA ls_response TYPE ts_oai_response.
+      zcl_llm_00_json=>from_json(
+        EXPORTING json = iv_
+        CHANGING  data = ls_response
+      ).
+      IF ls_response-choices IS NOT INITIAL.
+        rv_ = ls_response-choices[ 1 ]-message-content.
+      ENDIF.
     ENDIF.
 
     IF rv_ IS INITIAL.

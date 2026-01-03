@@ -125,8 +125,17 @@ CLASS zcl_llm_00_capabilities IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    " Ollama (usually has : in name like llama3:latest)
-    IF lv_model CS ':'.
+    " Known Ollama models (with or without :tag suffix)
+    IF lv_model CS ':'
+    OR lv_model CP '*llama*'
+    OR lv_model CP '*devstral*'
+    OR lv_model CP '*mistral*'
+    OR lv_model CP '*qwen*'
+    OR lv_model CP '*nemotron*'
+    OR lv_model CP '*ministral*'
+    OR lv_model CP '*phi*'
+    OR lv_model CP '*deepseek*'
+    OR lv_model CP '*codellama*'.
       rv_ = 'ollama'.
       RETURN.
     ENDIF.
@@ -219,13 +228,27 @@ CLASS zcl_llm_00_capabilities IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD set_ollama_capabilities.
-    " Ollama - conservative defaults, depends on actual model
+    " Ollama - check if model supports tools
+    DATA(lv_model) = to_lower( ms_capabilities-model_name ).
+
+    " Models with good tool calling support
+    IF lv_model CP '*llama3*' OR lv_model CP '*llama-3*'
+    OR lv_model CP '*mistral*' OR lv_model CP '*mixtral*'
+    OR lv_model CP '*qwen*'
+    OR lv_model CP '*devstral*'
+    OR lv_model CP '*gpt-oss*'
+    OR lv_model CP '*ministral*'
+    OR lv_model CP '*nemotron*'.
+      ms_capabilities-supports_tools = abap_true.
+    ELSE.
+      ms_capabilities-supports_tools = abap_false.
+    ENDIF.
+
     ms_capabilities-supports_json_mode = abap_true.
-    ms_capabilities-supports_tools     = abap_false.  " Most local models don't support tools well
     ms_capabilities-supports_vision    = abap_false.
     ms_capabilities-supports_streaming = abap_true.
-    ms_capabilities-max_context_tokens = 4096.
-    ms_capabilities-max_output_tokens  = 2048.
+    ms_capabilities-max_context_tokens = 8192.
+    ms_capabilities-max_output_tokens  = 4096.
   ENDMETHOD.
 
   METHOD set_unknown_capabilities.
