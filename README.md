@@ -8,7 +8,8 @@ ABAP LLM Framework with Tool Calling and Research Agent capabilities.
 
 - **Multi-Provider Support**: Claude, OpenAI/GPT, Ollama (local models)
 - **Tool Layer**: Function Modules, Static Methods, Custom Tools
-- **Research Agent**: Autonomous codebase investigation with 9 built-in tools
+- **Research Agent**: Autonomous codebase investigation with 12 built-in tools
+- **Buffer System**: Auto-truncation of large outputs with chunked reading
 - **Dictionary Tools**: Table structure, data queries, CDS view analysis
 - **Trace & Persistence**: Full conversation logging with BIN/file storage
 - **Caching**: Request/response caching with Q-A pair storage
@@ -37,6 +38,10 @@ $ZLLM_00/
 │   ├── ZCL_LLM_00_AGENT_T_TABLE  - Table/structure/DTEL definition
 │   ├── ZCL_LLM_00_AGENT_T_QUERY  - Query table data (SELECT)
 │   ├── ZCL_LLM_00_AGENT_T_CDS    - CDS view source & dependencies
+│   ├── ZCL_LLM_00_AGENT_T_GREP   - Cross-package source search
+│   ├── ZCL_LLM_00_AGENT_BUFFER   - Response buffer (singleton)
+│   ├── ZCL_LLM_00_AGENT_T_READ   - Read chunks from buffer
+│   ├── ZCL_LLM_00_AGENT_T_SEARCH_BUF - Search within buffer
 │   ├── ZCL_LLM_00_AGENT_T_FINDING - Record findings
 │   └── ZCL_LLM_00_AGENT_T_DOC    - Generate documentation
 ├── Persistence
@@ -50,7 +55,7 @@ $ZLLM_00/
 
 ## Agent Tools
 
-The Research Agent has **9 built-in tools**:
+The Research Agent has **12 built-in tools**:
 
 | Tool | Description |
 |------|-------------|
@@ -61,6 +66,9 @@ The Research Agent has **9 built-in tools**:
 | `get_table` | Get table/structure/data element definition from DDIC |
 | `query_table` | Query data from tables (SELECT with WHERE clause) |
 | `get_cds` | Get CDS view DDL source and base object dependencies |
+| `grep_source` | Search patterns across source code in packages |
+| `read_buffer` | Read chunks from large buffered responses |
+| `search_buffer` | Search within buffered content by pattern |
 | `add_finding` | Record important discoveries during investigation |
 | `create_doc` | Generate markdown documentation |
 
@@ -150,6 +158,7 @@ python3 test_ollama_tools.py
 - [Trace & Q-A Persistence](reports/2026-01-03-002-trace-qa-persistence.md)
 - [Cache Q Field](reports/2026-01-03-003-cache-q-field.md)
 - [**Dictionary Tools Release**](reports/2026-01-03-005-dictionary-tools-release.md)
+- [**Buffer System**](reports/2026-01-03-006-buffer-system.md)
 
 ## License
 
