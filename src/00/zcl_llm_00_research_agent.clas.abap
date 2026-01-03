@@ -95,6 +95,11 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_registry->register( NEW zcl_llm_00_agent_t_query( ) ).
     mo_registry->register( NEW zcl_llm_00_agent_t_cds( ) ).
 
+    " Source search and buffer tools
+    mo_registry->register( NEW zcl_llm_00_agent_t_grep( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_read( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_search_buf( ) ).
+
     " Reporting tools (context-aware)
     mo_tool_finding = NEW zcl_llm_00_agent_t_finding( ).
     mo_tool_finding->set_context( mo_context ).
@@ -124,8 +129,15 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
           |- **get_table**: Get table/structure/data element definition from DDIC\n| &&
           |- **query_table**: Query data from tables (SELECT with WHERE)\n| &&
           |- **get_cds**: Get CDS view DDL source and base objects\n| &&
+          |- **grep_source**: Search for patterns across source code in packages\n| &&
+          |- **read_buffer**: Read chunks from large buffered responses (use id/offset/length)\n| &&
+          |- **search_buffer**: Search within buffered content by pattern\n| &&
           |- **add_finding**: Record important discoveries during investigation\n| &&
           |- **create_doc**: Generate markdown documentation\n\n| &&
+          |## Large Response Handling\n| &&
+          |When a tool returns a large result, it will be truncated and stored in a buffer.\n| &&
+          |You will see a message like: [TRUNCATED - buffer_id:XXX, total:NNN chars]\n| &&
+          |Use read_buffer(id, offset, length) to read more or search_buffer(id, pattern) to find specific content.\n\n| &&
           |## Current Investigation\n| &&
           |**Question:** { iv_question }\n| &&
           |**Scope:** { lv_packages }\n\n| &&

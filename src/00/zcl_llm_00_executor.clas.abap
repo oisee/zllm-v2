@@ -123,6 +123,11 @@ CLASS zcl_llm_00_executor DEFINITION PUBLIC FINAL CREATE PRIVATE.
       IMPORTING iv_ TYPE string
       RETURNING VALUE(rv_) TYPE string.
 
+    METHODS truncate_result
+      IMPORTING iv_result  TYPE string
+                iv_tool    TYPE string
+      RETURNING VALUE(rv_) TYPE string.
+
 ENDCLASS.
 
 
@@ -233,11 +238,14 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
           DATA(ls_result) = mo_registry->invoke_call( ls_call ).
 
           DATA lv_tool_result TYPE string.
+          DATA lv_output TYPE string.
           IF ls_result-success = abap_true.
-            mo_trace->out( iv_ = ls_result-output iv_id = ls_call-id ).
+            " Truncate large results
+            lv_output = truncate_result( iv_result = ls_result-output iv_tool = ls_call-name ).
+            mo_trace->out( iv_ = lv_output iv_id = ls_call-id ).
             lv_tool_result = '{"type":"tool_result","tool_use_id":"' &&
                              ls_call-id && '","content":' &&
-                             zcl_llm_00_json=>to_json( ls_result-output ) && '}'.
+                             zcl_llm_00_json=>to_json( lv_output ) && '}'.
           ELSE.
             mo_trace->error( iv_context = ls_call-name iv_error = ls_result-error ).
             lv_tool_result = '{"type":"tool_result","tool_use_id":"' &&
@@ -344,10 +352,13 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
 
           " OpenAI format: each tool result is a separate message with role=tool
           DATA lv_tool_msg TYPE string.
+          DATA lv_output TYPE string.
           IF ls_result-success = abap_true.
-            mo_trace->out( iv_ = ls_result-output iv_id = ls_call-id ).
+            " Truncate large results
+            lv_output = truncate_result( iv_result = ls_result-output iv_tool = ls_call-name ).
+            mo_trace->out( iv_ = lv_output iv_id = ls_call-id ).
             lv_tool_msg = '{"role":"tool","tool_call_id":"' && ls_call-id &&
-                          '","content":' && zcl_llm_00_json=>to_json( ls_result-output ) && '}'.
+                          '","content":' && zcl_llm_00_json=>to_json( lv_output ) && '}'.
           ELSE.
             mo_trace->error( iv_context = ls_call-name iv_error = ls_result-error ).
             lv_tool_msg = '{"role":"tool","tool_call_id":"' && ls_call-id &&
@@ -621,6 +632,15 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
 
     DATA(lv_len) = lv_end - lv_start + 1.
     rv_ = iv_+lv_start(lv_len).
+  ENDMETHOD.
+
+  METHOD truncate_result.
+    " Auto-truncate large tool results and store in buffer
+    DATA(lo_buffer) = zcl_llm_00_agent_buffer=>get_instance( ).
+    DATA lv_buffer_id TYPE string.
+    rv_ = lo_buffer->truncate_if_needed(
+      EXPORTING iv_content = iv_result iv_source = iv_tool
+      IMPORTING ev_buffer_id = lv_buffer_id ).
   ENDMETHOD.
 
 ENDCLASS.
