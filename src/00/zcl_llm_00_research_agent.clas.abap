@@ -90,6 +90,11 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_registry->register( NEW zcl_llm_00_agent_t_callers( ) ).
     mo_registry->register( NEW zcl_llm_00_agent_t_callees( ) ).
 
+    " Dictionary tools
+    mo_registry->register( NEW zcl_llm_00_agent_t_table( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_query( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_cds( ) ).
+
     " Reporting tools (context-aware)
     mo_tool_finding = NEW zcl_llm_00_agent_t_finding( ).
     mo_tool_finding->set_context( mo_context ).
@@ -116,6 +121,9 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
           |- **get_source**: Read source code of programs, classes, functions, interfaces\n| &&
           |- **get_callers**: Find what calls an object (where-used / impact analysis)\n| &&
           |- **get_callees**: Find what an object calls (dependencies)\n| &&
+          |- **get_table**: Get table/structure/data element definition from DDIC\n| &&
+          |- **query_table**: Query data from tables (SELECT with WHERE)\n| &&
+          |- **get_cds**: Get CDS view DDL source and base objects\n| &&
           |- **add_finding**: Record important discoveries during investigation\n| &&
           |- **create_doc**: Generate markdown documentation\n\n| &&
           |## Current Investigation\n| &&
