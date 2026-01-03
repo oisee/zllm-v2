@@ -70,4 +70,37 @@ INTERFACE zif_llm_00_trace
   METHODS get_level
     RETURNING VALUE(rv_) TYPE i.
 
+  " Persistence methods
+  METHODS persist_to_bin
+    IMPORTING iv_bin  TYPE string DEFAULT 'ZLLM'
+              iv_name TYPE string
+    RETURNING VALUE(rv_success) TYPE abap_bool.
+
+  METHODS persist_to_file
+    IMPORTING iv_path TYPE string    " Server filesystem path
+    RETURNING VALUE(rv_success) TYPE abap_bool.
+
+  METHODS get_as_json
+    RETURNING VALUE(rv_) TYPE string.
+
+  METHODS get_as_markdown
+    RETURNING VALUE(rv_) TYPE string.
+
+  " Load from persistence
+  METHODS load_from_bin
+    IMPORTING iv_bin  TYPE string DEFAULT 'ZLLM'
+              iv_name TYPE string
+    RETURNING VALUE(rv_success) TYPE abap_bool.
+
+  METHODS load_from_file
+    IMPORTING iv_path TYPE string
+    RETURNING VALUE(rv_success) TYPE abap_bool.
+
+  " Session management
+  METHODS set_session_id
+    IMPORTING iv_ TYPE string.
+
+  METHODS get_session_id
+    RETURNING VALUE(rv_) TYPE string.
+
 ENDINTERFACE.

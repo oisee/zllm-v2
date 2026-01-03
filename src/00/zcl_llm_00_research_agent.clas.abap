@@ -1,0 +1,176 @@
+CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
+
+  PUBLIC SECTION.
+    TYPES: BEGIN OF ts_result,
+             success    TYPE abap_bool,
+             answer     TYPE string,
+             findings   TYPE zif_llm_00_agent_ctx=>tt_findings,
+             artifacts  TYPE zif_llm_00_agent_ctx=>tt_artifacts,
+             iterations TYPE i,
+             tool_calls TYPE i,
+             error      TYPE string,
+           END OF ts_result.
+
+    CLASS-METHODS new
+      IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
+                io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
+                it_packages TYPE string_table OPTIONAL
+      RETURNING VALUE(ro_)  TYPE REF TO zcl_llm_00_research_agent.
+
+    METHODS investigate
+      IMPORTING iv_question       TYPE string
+                iv_max_iterations TYPE i DEFAULT 20
+      RETURNING VALUE(rs_)        TYPE ts_result.
+
+    METHODS get_context
+      RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_agent_ctx.
+
+    METHODS get_trace
+      RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_trace.
+
+  PRIVATE SECTION.
+    DATA mo_llm      TYPE REF TO zif_llm_00_llm_lazy.
+    DATA mo_trace    TYPE REF TO zif_llm_00_trace.
+    DATA mo_registry TYPE REF TO zcl_llm_00_tool_registry.
+    DATA mo_context  TYPE REF TO zif_llm_00_agent_ctx.
+    DATA mt_packages TYPE string_table.
+
+    " Context-aware tools
+    DATA mo_tool_finding TYPE REF TO zcl_llm_00_agent_t_finding.
+    DATA mo_tool_doc     TYPE REF TO zcl_llm_00_agent_t_doc.
+
+    METHODS constructor
+      IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
+                io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
+                it_packages TYPE string_table OPTIONAL.
+
+    METHODS register_tools.
+
+    METHODS build_system_prompt
+      IMPORTING iv_question TYPE string
+      RETURNING VALUE(rv_)  TYPE string.
+
+ENDCLASS.
+
+CLASS zcl_llm_00_research_agent IMPLEMENTATION.
+
+  METHOD new.
+    ro_ = NEW #(
+      io_llm      = io_llm
+      io_trace    = io_trace
+      it_packages = it_packages
+    ).
+  ENDMETHOD.
+
+  METHOD constructor.
+    mo_llm      = io_llm.
+    mo_trace    = io_trace.
+    mt_packages = it_packages.
+
+    IF mo_trace IS NOT BOUND.
+      mo_trace = zcl_llm_00_trace=>new( iv_level = 2 iv_console = abap_true ).
+    ENDIF.
+
+    " Create context
+    mo_context = zcl_llm_00_agent_ctx=>new(
+      it_packages = mt_packages
+    ).
+
+    " Create registry and register tools
+    mo_registry = zcl_llm_00_tool_registry=>new( ).
+    register_tools( ).
+  ENDMETHOD.
+
+  METHOD register_tools.
+    " Discovery tools
+    mo_registry->register( NEW zcl_llm_00_agent_t_search( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_source( ) ).
+
+    " Analysis tools
+    mo_registry->register( NEW zcl_llm_00_agent_t_callers( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_callees( ) ).
+
+    " Reporting tools (context-aware)
+    mo_tool_finding = NEW zcl_llm_00_agent_t_finding( ).
+    mo_tool_finding->set_context( mo_context ).
+    mo_registry->register( mo_tool_finding ).
+
+    mo_tool_doc = NEW zcl_llm_00_agent_t_doc( ).
+    mo_tool_doc->set_context( mo_context ).
+    mo_registry->register( mo_tool_doc ).
+  ENDMETHOD.
+
+  METHOD build_system_prompt.
+    DATA lv_packages TYPE string.
+
+    IF mt_packages IS NOT INITIAL.
+      lv_packages = concat_lines_of( table = mt_packages sep = ', ' ).
+    ELSE.
+      lv_packages = '(all packages)'.
+    ENDIF.
+
+    rv_ = |You are an ABAP Research Agent specialized in investigating SAP codebases.\n\n| &&
+          |## Your Capabilities\n| &&
+          |You have these tools available:\n| &&
+          |- **search_object**: Find objects by name pattern (use * as wildcard)\n| &&
+          |- **get_source**: Read source code of programs, classes, functions, interfaces\n| &&
+          |- **get_callers**: Find what calls an object (where-used / impact analysis)\n| &&
+          |- **get_callees**: Find what an object calls (dependencies)\n| &&
+          |- **add_finding**: Record important discoveries during investigation\n| &&
+          |- **create_doc**: Generate markdown documentation\n\n| &&
+          |## Current Investigation\n| &&
+          |**Question:** { iv_question }\n| &&
+          |**Scope:** { lv_packages }\n\n| &&
+          |## Instructions\n| &&
+          |1. Analyze the question and plan your investigation\n| &&
+          |2. Use search_object to find relevant objects\n| &&
+          |3. Use get_source to read and understand code\n| &&
+          |4. Use get_callers/get_callees for dependency analysis\n| &&
+          |5. Use add_finding to record key discoveries\n| &&
+          |6. When done, use create_doc with type=summary to generate a report\n| &&
+          |7. Provide a concise final answer\n\n| &&
+          |Be thorough but efficient. Focus on answering the question.\n|.
+  ENDMETHOD.
+
+  METHOD investigate.
+    " Reset context for new investigation
+    mo_context->reset( ).
+    mo_context->set_question( iv_question ).
+    mo_context->set_packages( mt_packages ).
+
+    " Build prompt with system context
+    DATA(lv_prompt) = build_system_prompt( iv_question ).
+    lv_prompt = lv_prompt && |\n\nNow investigate: { iv_question }|.
+
+    " Create executor with our registry
+    DATA(lo_executor) = zcl_llm_00_executor=>new(
+      io_llm      = mo_llm
+      io_registry = mo_registry
+      io_trace    = mo_trace
+    ).
+
+    " Run investigation
+    DATA(ls_exec_result) = lo_executor->run(
+      iv_prompt         = lv_prompt
+      iv_max_iterations = iv_max_iterations
+    ).
+
+    " Build result
+    rs_-success    = ls_exec_result-success.
+    rs_-answer     = ls_exec_result-answer.
+    rs_-iterations = ls_exec_result-iterations.
+    rs_-tool_calls = ls_exec_result-tool_calls.
+    rs_-error      = ls_exec_result-error.
+    rs_-findings   = mo_context->get_findings( ).
+    rs_-artifacts  = mo_context->get_artifacts( ).
+  ENDMETHOD.
+
+  METHOD get_context.
+    ro_ = mo_context.
+  ENDMETHOD.
+
+  METHOD get_trace.
+    ro_ = mo_trace.
+  ENDMETHOD.
+
+ENDCLASS.
