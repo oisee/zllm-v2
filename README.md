@@ -1,18 +1,39 @@
 # ZLLM-V2
 
-ABAP LLM Framework with Tool Calling and Research Agent capabilities.
+ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 
-**Release v1.0.0** - 2026-01-03
+**Release v1.1.0** - 2026-01-05
+
+## What's New in v1.1.0
+
+### Session Tracking & Persistence
+- **Hierarchical session tracking**: Session → HyperRuns → Executor → Tool Calls
+- **Auto-save sessions** with human-readable IDs: `YYYY-MM-DD-HH-MM-SS-<topic>`
+- **Session store**: Load, list, delete, export to markdown
+- **Full audit trail**: Every tool call with duration, arguments, results
+
+### New Tool: `run_report`
+- Run ABAP reports programmatically
+- Support for variants and parameters
+- Capture ALV/list output as text
+- Perfect for extracting data from standard SAP reports
+
+### Enhanced Demo Program
+- **ALV grid** for session list with toolbar actions
+- **Markdown rendering** via `ZCL_LLM_00_MARKDOWN`
+- View, export, delete sessions interactively
 
 ## Features
 
-- **Multi-Provider Support**: Claude, OpenAI/GPT, Ollama (local models)
+- **Multi-Provider Support**: Claude, OpenAI/GPT, Azure OpenAI, Ollama (local models)
 - **Tool Layer**: Function Modules, Static Methods, Custom Tools
-- **Research Agent**: Autonomous codebase investigation with 12 built-in tools
+- **Research Agent**: Autonomous codebase investigation with **17 built-in tools**
+- **Session Tracking**: Hierarchical tracing with persistence and markdown export
 - **Buffer System**: Auto-truncation of large outputs with chunked reading
 - **Dictionary Tools**: Table structure, data queries, CDS view analysis
+- **Investigation Tools**: Messages, domains, BAdIs, pricing procedures
+- **Report Execution**: Run reports and capture ALV output
 - **Trace & Persistence**: Full conversation logging with BIN/file storage
-- **Caching**: Request/response caching with Q-A pair storage
 
 ## Package Structure
 
@@ -31,31 +52,22 @@ $ZLLM_00/
 ├── Research Agent
 │   ├── ZCL_LLM_00_RESEARCH_AGENT - Main orchestrator
 │   ├── ZCL_LLM_00_AGENT_CTX      - Agent context/state
-│   ├── ZCL_LLM_00_AGENT_T_SEARCH - Search objects tool
-│   ├── ZCL_LLM_00_AGENT_T_SOURCE - Read source code tool
-│   ├── ZCL_LLM_00_AGENT_T_CALLERS - Where-used analysis
-│   ├── ZCL_LLM_00_AGENT_T_CALLEES - Dependency analysis
-│   ├── ZCL_LLM_00_AGENT_T_TABLE  - Table/structure/DTEL definition
-│   ├── ZCL_LLM_00_AGENT_T_QUERY  - Query table data (SELECT)
-│   ├── ZCL_LLM_00_AGENT_T_CDS    - CDS view source & dependencies
-│   ├── ZCL_LLM_00_AGENT_T_GREP   - Cross-package source search
-│   ├── ZCL_LLM_00_AGENT_BUFFER   - Response buffer (singleton)
-│   ├── ZCL_LLM_00_AGENT_T_READ   - Read chunks from buffer
-│   ├── ZCL_LLM_00_AGENT_T_SEARCH_BUF - Search within buffer
-│   ├── ZCL_LLM_00_AGENT_T_FINDING - Record findings
-│   └── ZCL_LLM_00_AGENT_T_DOC    - Generate documentation
+│   └── ZCL_LLM_00_AGENT_T_*      - 17 investigation tools
+├── Session Tracking (NEW)
+│   ├── ZIF_LLM_00_SESSION        - Session interface
+│   ├── ZCL_LLM_00_SESSION        - Session implementation
+│   └── ZCL_LLM_00_SESSION_STORE  - Persistence layer
 ├── Persistence
 │   ├── ZCL_LLM_00_TRACE          - Trace with BIN/file persistence
 │   ├── ZCL_LLM_00_CACHE          - Request/response cache
 │   └── ZCL_LLM_00_QA_STORE       - Q-A pair storage
 └── Demo Programs
     ├── ZLLM_00_TOOL_DEMO         - Tool layer demo
-    └── ZLLM_00_AGENT_DEMO        - Research agent demo
+    ├── ZLLM_00_AGENT_DEMO        - Research agent demo
+    └── ZLLM_00_RESEARCH_DEMO     - Session tracking demo (NEW)
 ```
 
-## Agent Tools
-
-The Research Agent has **12 built-in tools**:
+## Agent Tools (17 Total)
 
 | Tool | Description |
 |------|-------------|
@@ -69,6 +81,11 @@ The Research Agent has **12 built-in tools**:
 | `grep_source` | Search patterns across source code in packages |
 | `read_buffer` | Read chunks from large buffered responses |
 | `search_buffer` | Search within buffered content by pattern |
+| `get_messages` | Get message class texts from SE91 |
+| `get_domain_values` | Get domain fixed values and descriptions |
+| `get_enhancements` | Find BAdI implementations and enhancement spots |
+| `get_pricing_procedure` | Get pricing procedure config (SD) |
+| `run_report` | **NEW** - Run reports and capture ALV output |
 | `add_finding` | Record important discoveries during investigation |
 | `create_doc` | Generate markdown documentation |
 
@@ -79,16 +96,16 @@ The Research Agent has **12 built-in tools**:
 Create a `.env` file in ZLLM_00_BIN table:
 
 ```env
-# Claude
+# Claude (Recommended)
 API_URL=https://api.anthropic.com/v1/messages
 API_KEY=sk-ant-...
 API_MODEL=claude-sonnet-4-20250514
 MODEL_TYPE=CLAUDE
 
-# Or OpenAI
-API_URL=https://api.openai.com/v1/chat/completions
-API_KEY=sk-...
-API_MODEL=gpt-4.1
+# Or Azure OpenAI
+API_URL=https://your-resource.openai.azure.com/openai/deployments/gpt-4o/chat/completions?api-version=2024-08-01-preview
+API_KEY=your-key
+API_MODEL=gpt-4o
 MODEL_TYPE=GPT
 
 # Or Ollama (local)
@@ -106,21 +123,54 @@ SE38 → ZLLM_00_AGENT_DEMO
 Parameters:
 - p_bin:    $ZRAY_{sy-uname}  (auto-derived)
 - p_env:    DEFAULT.env
-- p_quest:  "What objects are in package $ZLLM_00?"
+- p_quest:  "How does Vertex tax work?"
 - s_pack:   $ZLLM*
 - p_maxitr: 15
 ```
 
-### 3. Example Output
+### 3. Browse Sessions
 
-The agent will:
-1. Search for objects matching the pattern
-2. Read source code of key classes
-3. Analyze callers/callees
-4. **Query table structures and data**
-5. **Analyze CDS views**
-6. Record findings
-7. Generate markdown documentation
+```
+SE38 → ZLLM_00_RESEARCH_DEMO
+
+Modes:
+- RUN:    Run new investigation (auto-saves)
+- LIST:   ALV grid of all saved sessions
+- LOAD:   View session details with hierarchy
+- EXPORT: Export session to HTML/markdown
+```
+
+## Session Hierarchy
+
+```
+Session (2026-01-05-12-30-45-How_does_Vertex_tax_work)
+├── session_id, question, status, timestamps
+├── hyper_runs[] (hypervisor iterations)
+│   ├── hyper_id, started/ended, verdict, feedback
+│   └── executor
+│       ├── iterations, answer
+│       ├── tool_calls[] (with timing)
+│       ├── findings[]
+│       └── conclusions[]
+├── findings[], conclusions[], key_facts[]
+└── final answer
+```
+
+## Future Vision
+
+### Hypervisor Architecture
+The session tracking lays groundwork for a **hypervisor pattern**:
+- Multiple executor runs per investigation
+- Appeal mechanism for incomplete answers
+- Automatic retry with feedback
+- Quality verification loop
+
+### Planned Enhancements
+- **Index table** for fast session search
+- **Resume investigations** from saved sessions
+- **Collaborative sessions** (multi-user)
+- **Export to external systems** (GitHub, Confluence)
+- **Real ALV capture** from GUI reports
 
 ## Ollama Model Compatibility
 
@@ -135,30 +185,40 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 | **llama3.1:8b** | Good | Efficient |
 | **mistral:7b** | Good | Lightweight |
 
-### Quick Test
-
-```bash
-# Pull recommended model
-ollama pull qwen3
-
-# Test tool calling
-python3 test_ollama_tools.py
-```
-
 ## Documentation
 
+- [Agent Architecture v2](docs/2026-01-04-agent-architecture-v2.md)
+- [Session Tracking Implementation](docs/2026-01-05-session-tracking-implementation.md)
+- [Investigation Tools Brainstorm](docs/2026-01-04-investigation-tools-brainstorm.md)
+- [Tool Security Design](docs/2026-01-05-tool-security-design.md)
 - [Research Agent Plan](docs/2026-01-03-001-abap-research-agent-plan.md)
 - [Ollama Compatibility](docs/ollama-model-compatibility.md)
-- [Testing Guide](reports/2026-01-03-004-testing-guide.md)
 
 ## Reports
 
 - [Tool Layer Completion](reports/2026-01-02-001-tool-layer-completion.md)
 - [Research Agent Implementation](reports/2026-01-03-001-research-agent-implementation.md)
 - [Trace & Q-A Persistence](reports/2026-01-03-002-trace-qa-persistence.md)
-- [Cache Q Field](reports/2026-01-03-003-cache-q-field.md)
-- [**Dictionary Tools Release**](reports/2026-01-03-005-dictionary-tools-release.md)
-- [**Buffer System**](reports/2026-01-03-006-buffer-system.md)
+- [Dictionary Tools Release](reports/2026-01-03-005-dictionary-tools-release.md)
+- [Buffer System](reports/2026-01-03-006-buffer-system.md)
+
+## Changelog
+
+### v1.1.0 (2026-01-05)
+- Session tracking with hierarchical persistence
+- New `run_report` tool for ALV capture
+- Demo program with ALV session browser
+- Human-readable session IDs
+- Markdown rendering for session export
+- 5 new investigation tools (messages, domains, BAdIs, pricing, report)
+
+### v1.0.0 (2026-01-03)
+- Initial release
+- Multi-provider LLM support
+- Tool layer with FM/Method/Custom tools
+- Research Agent with 12 tools
+- Buffer system for large responses
+- Trace and Q-A persistence
 
 ## License
 
