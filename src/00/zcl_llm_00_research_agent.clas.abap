@@ -9,12 +9,14 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
              iterations TYPE i,
              tool_calls TYPE i,
              error      TYPE string,
+             session_id TYPE string,
            END OF ts_result.
 
     CLASS-METHODS new
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
                 io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
                 it_packages TYPE string_table OPTIONAL
+                io_session  TYPE REF TO zif_llm_00_session OPTIONAL
       RETURNING VALUE(ro_)  TYPE REF TO zcl_llm_00_research_agent.
 
     METHODS investigate
@@ -33,6 +35,7 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     DATA mo_trace    TYPE REF TO zif_llm_00_trace.
     DATA mo_registry TYPE REF TO zcl_llm_00_tool_registry.
     DATA mo_context  TYPE REF TO zif_llm_00_agent_ctx.
+    DATA mo_session  TYPE REF TO zif_llm_00_session.
     DATA mt_packages TYPE string_table.
 
     " Context-aware tools
@@ -42,7 +45,8 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     METHODS constructor
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
                 io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
-                it_packages TYPE string_table OPTIONAL.
+                it_packages TYPE string_table OPTIONAL
+                io_session  TYPE REF TO zif_llm_00_session OPTIONAL.
 
     METHODS register_tools.
 
@@ -59,12 +63,14 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
       io_llm      = io_llm
       io_trace    = io_trace
       it_packages = it_packages
+      io_session  = io_session
     ).
   ENDMETHOD.
 
   METHOD constructor.
     mo_llm      = io_llm.
     mo_trace    = io_trace.
+    mo_session  = io_session.
     mt_packages = it_packages.
 
     IF mo_trace IS NOT BOUND.
@@ -100,6 +106,12 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_registry->register( NEW zcl_llm_00_agent_t_read( ) ).
     mo_registry->register( NEW zcl_llm_00_agent_t_search_buf( ) ).
 
+    " Investigation tools (tax, config, enhancements)
+    mo_registry->register( NEW zcl_llm_00_agent_t_messages( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_domain( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_badi( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_pricing( ) ).
+
     " Reporting tools (context-aware)
     mo_tool_finding = NEW zcl_llm_00_agent_t_finding( ).
     mo_tool_finding->set_context( mo_context ).
@@ -132,6 +144,10 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
           |- **grep_source**: Search for patterns across source code in packages\n| &&
           |- **read_buffer**: Read chunks from large buffered responses (use id/offset/length)\n| &&
           |- **search_buffer**: Search within buffered content by pattern\n| &&
+          |- **get_messages**: Get message class texts from SE91 (error messages)\n| &&
+          |- **get_domain_values**: Get domain fixed values and descriptions\n| &&
+          |- **get_enhancements**: Find BAdI implementations and enhancement spots\n| &&
+          |- **get_pricing_procedure**: Get pricing procedure steps and condition types\n| &&
           |- **add_finding**: Record important discoveries during investigation\n| &&
           |- **create_doc**: Generate markdown documentation\n\n| &&
           |## Large Response Handling\n| &&

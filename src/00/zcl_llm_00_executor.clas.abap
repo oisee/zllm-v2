@@ -14,12 +14,14 @@ CLASS zcl_llm_00_executor DEFINITION PUBLIC FINAL CREATE PRIVATE.
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
                 io_registry TYPE REF TO zcl_llm_00_tool_registry
                 io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
+                io_session  TYPE REF TO zif_llm_00_session OPTIONAL
       RETURNING VALUE(ro_)  TYPE REF TO zcl_llm_00_executor.
 
     METHODS constructor
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
                 io_registry TYPE REF TO zcl_llm_00_tool_registry
-                io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL.
+                io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
+                io_session  TYPE REF TO zif_llm_00_session OPTIONAL.
 
     METHODS run
       IMPORTING iv_prompt         TYPE string
@@ -33,6 +35,7 @@ CLASS zcl_llm_00_executor DEFINITION PUBLIC FINAL CREATE PRIVATE.
     DATA mo_llm      TYPE REF TO zif_llm_00_llm_lazy.
     DATA mo_registry TYPE REF TO zcl_llm_00_tool_registry.
     DATA mo_trace    TYPE REF TO zif_llm_00_trace.
+    DATA mo_session  TYPE REF TO zif_llm_00_session.
     DATA mo_caps     TYPE REF TO zif_llm_00_capabilities.
     DATA mv_iterations TYPE i.
     DATA mv_tool_calls TYPE i.
@@ -134,13 +137,19 @@ ENDCLASS.
 CLASS zcl_llm_00_executor IMPLEMENTATION.
 
   METHOD new.
-    ro_ = NEW #( io_llm = io_llm io_registry = io_registry io_trace = io_trace ).
+    ro_ = NEW #(
+      io_llm      = io_llm
+      io_registry = io_registry
+      io_trace    = io_trace
+      io_session  = io_session
+    ).
   ENDMETHOD.
 
   METHOD constructor.
     mo_llm      = io_llm.
     mo_registry = io_registry.
     mo_trace    = io_trace.
+    mo_session  = io_session.
     IF mo_trace IS NOT BOUND.
       mo_trace = zcl_llm_00_trace=>new( ).
     ENDIF.
@@ -235,10 +244,29 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
         CLEAR lt_tool_results.
         LOOP AT lt_calls INTO DATA(ls_call).
           mv_tool_calls = mv_tool_calls + 1.
+
+          " Log tool call to session
+          IF mo_session IS BOUND.
+            mo_session->log_tool_call(
+              iv_tool_name = ls_call-name
+              iv_arguments = ls_call-arguments
+              iv_call_id   = ls_call-id
+            ).
+          ENDIF.
+
+          DATA lv_start TYPE timestampl.
+          GET TIME STAMP FIELD lv_start.
+
           DATA(ls_result) = mo_registry->invoke_call( ls_call ).
 
           DATA lv_tool_result TYPE string.
           DATA lv_output TYPE string.
+
+          " Calculate duration
+          DATA lv_end TYPE timestampl.
+          GET TIME STAMP FIELD lv_end.
+          DATA(lv_duration) = CONV i( ( lv_end - lv_start ) * 1000 ).
+
           IF ls_result-success = abap_true.
             " Truncate large results
             lv_output = truncate_result( iv_result = ls_result-output iv_tool = ls_call-name ).
@@ -246,11 +274,31 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
             lv_tool_result = '{"type":"tool_result","tool_use_id":"' &&
                              ls_call-id && '","content":' &&
                              zcl_llm_00_json=>to_json( lv_output ) && '}'.
+
+            " Log success to session
+            IF mo_session IS BOUND.
+              mo_session->log_tool_result(
+                iv_call_id  = ls_call-id
+                iv_success  = abap_true
+                iv_result   = lv_output
+                iv_duration = lv_duration
+              ).
+            ENDIF.
           ELSE.
             mo_trace->error( iv_context = ls_call-name iv_error = ls_result-error ).
             lv_tool_result = '{"type":"tool_result","tool_use_id":"' &&
                              ls_call-id && '","is_error":true,"content":' &&
                              zcl_llm_00_json=>to_json( ls_result-error ) && '}'.
+
+            " Log error to session
+            IF mo_session IS BOUND.
+              mo_session->log_tool_result(
+                iv_call_id  = ls_call-id
+                iv_success  = abap_false
+                iv_result   = ls_result-error
+                iv_duration = lv_duration
+              ).
+            ENDIF.
           ENDIF.
           APPEND lv_tool_result TO lt_tool_results.
         ENDLOOP.
@@ -348,7 +396,25 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
         " Execute tools and add tool result messages
         LOOP AT lt_calls INTO DATA(ls_call).
           mv_tool_calls = mv_tool_calls + 1.
+
+          " Log tool call to session
+          IF mo_session IS BOUND.
+            mo_session->log_tool_call(
+              iv_tool_name = ls_call-name
+              iv_arguments = ls_call-arguments
+              iv_call_id   = ls_call-id
+            ).
+          ENDIF.
+
+          DATA lv_start_oai TYPE timestampl.
+          GET TIME STAMP FIELD lv_start_oai.
+
           DATA(ls_result) = mo_registry->invoke_call( ls_call ).
+
+          " Calculate duration
+          DATA lv_end_oai TYPE timestampl.
+          GET TIME STAMP FIELD lv_end_oai.
+          DATA(lv_duration_oai) = CONV i( ( lv_end_oai - lv_start_oai ) * 1000 ).
 
           " OpenAI format: each tool result is a separate message with role=tool
           DATA lv_tool_msg TYPE string.
@@ -359,10 +425,30 @@ CLASS zcl_llm_00_executor IMPLEMENTATION.
             mo_trace->out( iv_ = lv_output iv_id = ls_call-id ).
             lv_tool_msg = '{"role":"tool","tool_call_id":"' && ls_call-id &&
                           '","content":' && zcl_llm_00_json=>to_json( lv_output ) && '}'.
+
+            " Log success to session
+            IF mo_session IS BOUND.
+              mo_session->log_tool_result(
+                iv_call_id  = ls_call-id
+                iv_success  = abap_true
+                iv_result   = lv_output
+                iv_duration = lv_duration_oai
+              ).
+            ENDIF.
           ELSE.
             mo_trace->error( iv_context = ls_call-name iv_error = ls_result-error ).
             lv_tool_msg = '{"role":"tool","tool_call_id":"' && ls_call-id &&
                           '","content":' && zcl_llm_00_json=>to_json( 'Error: ' && ls_result-error ) && '}'.
+
+            " Log error to session
+            IF mo_session IS BOUND.
+              mo_session->log_tool_result(
+                iv_call_id  = ls_call-id
+                iv_success  = abap_false
+                iv_result   = ls_result-error
+                iv_duration = lv_duration_oai
+              ).
+            ENDIF.
           ENDIF.
           APPEND VALUE #( role = 'tool' content = lv_tool_msg ) TO lt_messages.
         ENDLOOP.
