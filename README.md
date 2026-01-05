@@ -40,6 +40,7 @@ ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 - **Multi-Provider Support**: Claude, OpenAI/GPT, Azure OpenAI, Ollama (local models)
 - **Tool Layer**: Function Modules, Static Methods, Custom Tools
 - **Research Agent**: Autonomous codebase investigation with **18 built-in tools**
+- **Game Agent**: AI plays Z-Machine text adventures (Zork, etc.)
 - **Structured Planning**: Plan-first workflow with task tracking (Claude Code pattern)
 - **Session Tracking**: Hierarchical tracing with persistence and markdown export
 - **Buffer System**: Auto-truncation of large outputs with chunked reading
@@ -74,10 +75,14 @@ $ZLLM_00/
 │   ├── ZCL_LLM_00_TRACE          - Trace with BIN/file persistence
 │   ├── ZCL_LLM_00_CACHE          - Request/response cache
 │   └── ZCL_LLM_00_QA_STORE       - Q-A pair storage
+├── Game Agent (NEW)
+│   ├── ZCL_LLM_00_AGENT_T_GAME   - Z-Machine game interface tool
+│   └── ZCL_LLM_00_AGENT_T_SIGNAL - Agent signal/exit tool
 └── Demo Programs
     ├── ZLLM_00_TOOL_DEMO         - Tool layer demo
     ├── ZLLM_00_AGENT_DEMO        - Research agent demo
-    └── ZLLM_00_RESEARCH_DEMO     - Session tracking demo (NEW)
+    ├── ZLLM_00_RESEARCH_DEMO     - Session tracking demo
+    └── ZLLM_00_GAME_AGENT_DEMO   - AI plays text adventures (NEW)
 ```
 
 ## Agent Tools (18 Total)
@@ -154,6 +159,25 @@ Modes:
 - EXPORT: Export session to HTML/markdown
 ```
 
+### 4. AI Plays Text Adventures (NEW)
+
+```
+SE38 → ZLLM_00_GAME_AGENT_DEMO
+
+Parameters:
+- p_bin:    $ZRAY_{sy-uname}
+- p_env:    DEFAULT.env
+- p_game:   Select Z-Machine game from SMW0
+- p_maxmov: 50 (max moves)
+- p_goal:   "Explore and complete the adventure"
+```
+
+The AI agent explores text adventure games (Zork, etc.) using:
+- **game** tool: send commands, receive responses
+- **signal** tool: communicate DONE/STUCK/BORED/NOTE
+
+Watch the AI explore, solve puzzles, and signal when it's done!
+
 ## Session Hierarchy
 
 ```
@@ -219,13 +243,17 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 ## Changelog
 
 ### v1.1.0 (2026-01-05)
+- **Game Agent**: AI plays Z-Machine text adventures (Zork, etc.)
+  - `game` tool for sending commands
+  - `signal` tool for DONE/STUCK/BORED/NOTE communication
+  - Full transcript tracking
 - **Structured planning** with `write_plan` tool (Claude Code best practices)
 - Session tracking with hierarchical persistence
 - New `run_report` tool for ALV capture
 - Demo program with ALV session browser
 - Human-readable session IDs
 - Markdown rendering for session export
-- 6 new tools (write_plan, messages, domains, BAdIs, pricing, report)
+- 8 new tools (game, signal, write_plan, run_report, messages, domains, BAdIs, pricing)
 
 ### v1.0.0 (2026-01-03)
 - Initial release
