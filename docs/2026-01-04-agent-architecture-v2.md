@@ -345,12 +345,23 @@ ENDMETHOD.
 └─────────────────────────────────────────────────────────────┘
 ```
 
+### Executor Actions
+
+The executor has these special actions available:
+
+| Action | When to Use |
+|--------|-------------|
+| `APPEAL_TO_HYPERVISOR` | Disagree with hypervisor's INCOMPLETE verdict |
+| `APPEAL_TO_USER` | Bypass hypervisor entirely, ask user directly |
+| `REQUEST_CLARIFICATION` | Need more information from user |
+
 ### Executor Appeal to Hypervisor
 
 Executor can signal it disagrees with INCOMPLETE verdict:
 
 ```abap
 TYPES: BEGIN OF ts_appeal,
+         action     TYPE string,   " APPEAL_TO_HYPERVISOR | APPEAL_TO_USER
          reason     TYPE string,   " Why executor thinks it's complete
          evidence   TYPE string,   " What was found
          limitation TYPE string,   " Why more investigation won't help
@@ -363,6 +374,43 @@ IF executor_confident( ) AND hypervisor_said_incomplete( ).
   ls_appeal-limitation = |Further investigation unlikely to yield new insights - | &&
                          |all relevant objects in scope have been examined.|.
 ENDIF.
+```
+
+### Direct User Appeal (APPEAL_TO_USER)
+
+Executor can bypass hypervisor and go directly to user when:
+- Hypervisor has already rejected the same appeal twice
+- Executor believes hypervisor is being unreasonably harsh
+- Task requires subjective judgment only user can make
+
+```abap
+" Direct appeal to user
+IF lv_hypervisor_rejections >= 2.
+  ls_appeal-action = 'APPEAL_TO_USER'.
+  ls_appeal-reason = |Hypervisor has rejected my work { lv_hypervisor_rejections } times. | &&
+                     |I believe the investigation is thorough and complete.|.
+  ls_appeal-evidence = |Found { lv_findings } findings across { lv_objects } objects.|.
+  ls_appeal-limitation = |I have exhausted all investigation avenues within scope.|.
+ENDIF.
+```
+
+User sees:
+```
+┌────────────────────────────────────────────────────────┐
+│ Executor Appeals Directly to You                       │
+│                                                        │
+│ The executor has investigated your question and        │
+│ believes the work is complete, but the quality         │
+│ evaluator disagrees.                                   │
+│                                                        │
+│ Executor's answer: [summary...]                        │
+│ Executor's argument: "I found 15 relevant findings..." │
+│                                                        │
+│ What would you like to do?                            │
+│ [1] Accept the answer (looks good enough)             │
+│ [2] Side with evaluator (continue investigating)      │
+│ [3] Ask me a question first                           │
+└────────────────────────────────────────────────────────┘
 ```
 
 ### Hypervisor Appeal Evaluation
