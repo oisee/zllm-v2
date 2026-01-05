@@ -6,17 +6,29 @@ ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 
 ## What's New in v1.1.0
 
+### Structured Planning (Claude Code Best Practices)
+- **Plan-first workflow**: Agent creates investigation plan before starting
+- **Task tracking**: Items with `pending`, `in_progress`, `completed` status
+- **Progress visibility**: See current task in session exports
+- **Single focus**: Only one item `in_progress` at a time
+
+```
+## Plan
+[x] Search for relevant objects
+[>] Read and analyze source code *(Analyzing source code)*
+[ ] Investigate dependencies
+[ ] Document findings
+```
+
 ### Session Tracking & Persistence
 - **Hierarchical session tracking**: Session → HyperRuns → Executor → Tool Calls
 - **Auto-save sessions** with human-readable IDs: `YYYY-MM-DD-HH-MM-SS-<topic>`
 - **Session store**: Load, list, delete, export to markdown
 - **Full audit trail**: Every tool call with duration, arguments, results
 
-### New Tool: `run_report`
-- Run ABAP reports programmatically
-- Support for variants and parameters
-- Capture ALV/list output as text
-- Perfect for extracting data from standard SAP reports
+### New Tools
+- **`write_plan`**: Create/update investigation plan with task tracking
+- **`run_report`**: Run ABAP reports and capture ALV output
 
 ### Enhanced Demo Program
 - **ALV grid** for session list with toolbar actions
@@ -27,7 +39,8 @@ ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 
 - **Multi-Provider Support**: Claude, OpenAI/GPT, Azure OpenAI, Ollama (local models)
 - **Tool Layer**: Function Modules, Static Methods, Custom Tools
-- **Research Agent**: Autonomous codebase investigation with **17 built-in tools**
+- **Research Agent**: Autonomous codebase investigation with **18 built-in tools**
+- **Structured Planning**: Plan-first workflow with task tracking (Claude Code pattern)
 - **Session Tracking**: Hierarchical tracing with persistence and markdown export
 - **Buffer System**: Auto-truncation of large outputs with chunked reading
 - **Dictionary Tools**: Table structure, data queries, CDS view analysis
@@ -67,10 +80,11 @@ $ZLLM_00/
     └── ZLLM_00_RESEARCH_DEMO     - Session tracking demo (NEW)
 ```
 
-## Agent Tools (17 Total)
+## Agent Tools (18 Total)
 
 | Tool | Description |
 |------|-------------|
+| `write_plan` | **NEW** - Create/update investigation plan with task tracking |
 | `search_object` | Find ABAP objects by name pattern (wildcards supported) |
 | `get_source` | Read source code of programs, classes, functions, interfaces |
 | `get_callers` | Where-used analysis (who calls this object) |
@@ -205,12 +219,13 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 ## Changelog
 
 ### v1.1.0 (2026-01-05)
+- **Structured planning** with `write_plan` tool (Claude Code best practices)
 - Session tracking with hierarchical persistence
 - New `run_report` tool for ALV capture
 - Demo program with ALV session browser
 - Human-readable session IDs
 - Markdown rendering for session export
-- 5 new investigation tools (messages, domains, BAdIs, pricing, report)
+- 6 new tools (write_plan, messages, domains, BAdIs, pricing, report)
 
 ### v1.0.0 (2026-01-03)
 - Initial release
