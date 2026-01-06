@@ -49,6 +49,28 @@ DATA(ls_result) = lo_executor->run(
 | `run_ai_turn` | Single AI turn with timing |
 | `run_ai_steps` | Multiple AI turns (1-50) |
 | `build_ai_prompt` | Context-aware prompt for AI |
+| `register_session` | Track session with timestamp |
+| `unregister_session` | Remove session on close |
+| `cleanup_expired_sessions` | Auto-expire stale sessions |
+| `get_connection_count` | Count active connections (with cleanup) |
+
+#### Session Tracking
+
+WebSocket connections are tracked with auto-expiry to handle stale connections:
+
+```abap
+TYPES: BEGIN OF ty_session,
+         session_id TYPE char32,
+         started_at TYPE timestampl,
+       END OF ty_session.
+
+CONSTANTS c_session_expiry_minutes TYPE i VALUE 30.
+```
+
+- **On connect**: Session registered with timestamp
+- **On disconnect**: Session unregistered immediately
+- **On count**: Expired sessions (>30 min) auto-cleaned
+- **Handles**: Browser crashes, network drops, page refreshes without proper close
 
 ### ZCL_ORK_02_HTTP (HTML Handler)
 
@@ -65,6 +87,7 @@ Terminal UI with xterm.js and AI controls:
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `env` | `DEFAULT.ENV` | LLM configuration file in bin |
+| `sanitize` | `false` | Replace username with `<USER>` in output (for demos) |
 
 ### ZCL_LLM_00_AGENT_T_GAME
 
@@ -136,10 +159,13 @@ ENDMETHOD.
 ### Access Terminal
 
 ```
-https://<host>/sap/bc/http/sap/zork_web
+http://<host>/sap/bc/zork
 
 # With custom env file
-https://<host>/sap/bc/http/sap/zork_web?env=CLAUDE.ENV
+http://<host>/sap/bc/zork?env=CLAUDE.ENV
+
+# With username sanitization (for demos/recordings)
+http://<host>/sap/bc/zork?sanitize=1
 ```
 
 ### Play Mode (Default)
