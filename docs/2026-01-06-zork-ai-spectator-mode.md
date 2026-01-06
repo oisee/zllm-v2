@@ -121,6 +121,127 @@ ENDIF.
 - Combat works: "attack troll" gives varied responses → no loop
 - Empty responses: "take axe" when held → triggers loop detection
 
+#### APC Context Detection
+
+APC (ABAP Push Channels) forbids certain ABAP statements, notably `WAIT UP TO`. The LLM response handler now detects APC context and skips retry-with-wait logic:
+
+```abap
+METHOD is_apc_context.
+  " Check call stack for APC-related classes
+  DATA lt_callstack TYPE abap_callstack.
+  CALL FUNCTION 'SYSTEM_CALLSTACK'
+    IMPORTING callstack = lt_callstack.
+
+  LOOP AT lt_callstack INTO DATA(ls_entry).
+    IF to_upper( ls_entry-mainprogram ) CS 'CL_APC'
+       OR ls_entry-mainprogram CS 'ZCL_ORK'.
+      rv_ = abap_true.
+      RETURN.
+    ENDIF.
+  ENDLOOP.
+ENDMETHOD.
+```
+
+**Behavior on 429 (Rate Limit)**:
+- **Normal context**: Exponential backoff with `WAIT UP TO` (up to 15 retries)
+- **APC context**: Immediate error, client handles retry
+
+---
+
+## Async Wait Alternatives (Future)
+
+The `WAIT UP TO` restriction in APC contexts limits retry logic. Here are alternatives for future consideration:
+
+### 1. Client-Side Retry (Current Approach ✓)
+
+```
+Client                          Server (APC)
+  │                                  │
+  │──────── step(1) ────────────────>│
+  │                                  │ LLM call → 429
+  │<──── error: RETRY_NEEDED ────────│
+  │                                  │
+  │ wait(backoff)                    │
+  │                                  │
+  │──────── step(1) ────────────────>│
+  │                                  │ LLM call → 200
+  │<──────── turn result ────────────│
+```
+
+**Pros**: Simple, fits client-driven pattern, no ABAP changes needed
+**Cons**: Client must handle retry logic
+
+### 2. Async HTTP with Callback (RFC Destination)
+
+```abap
+" Start async HTTP call
+lo_http_client->send(
+  EXPORTING is_client_async = abap_true
+).
+
+" Poll for result or use event-based callback
+" Requires SM59 RFC destination setup
+```
+
+**Pros**: True async, server can handle other requests
+**Cons**: Complex setup, requires RFC destination configuration
+
+### 3. Background Task (bgRFC/RFC)
+
+```abap
+" Submit LLM call to background
+CALL FUNCTION 'ZCL_LLM_CALL' IN BACKGROUND TASK
+  EXPORTING iv_prompt = lv_prompt
+  DESTINATION 'NONE'.
+COMMIT WORK.
+
+" Store result in shared memory or DB
+" Poll from APC handler
+```
+
+**Pros**: Completely decouples LLM call from APC session
+**Cons**: Adds latency, complexity, polling overhead
+
+### 4. ABAP Channels (AMC Inter-Process)
+
+```abap
+" APC handler publishes request to AMC channel
+lo_producer->send( iv_message = lv_prompt ).
+
+" Background process receives, calls LLM, publishes result
+" APC handler receives result via AMC
+```
+
+**Pros**: Event-driven, no polling
+**Cons**: Requires AMC setup, additional complexity
+
+### 5. WebSocket Ping-Pong Keep-Alive
+
+```
+Client                          Server (APC)
+  │                                  │
+  │──────── step(1) ────────────────>│
+  │                                  │──┐
+  │<──────── ping ──────────────────│  │ LLM call
+  │──────── pong ──────────────────>│  │ (long running)
+  │<──────── ping ──────────────────│  │
+  │──────── pong ──────────────────>│<─┘
+  │<──────── turn result ───────────│
+```
+
+**Pros**: Keeps connection alive during long calls
+**Cons**: Doesn't solve WAIT restriction, just timeout
+
+### Recommendation
+
+For Zork AI Spectator, **client-side retry** (option 1) is ideal because:
+- Already using client-driven stepping pattern
+- Simple to implement in JavaScript
+- No additional SAP configuration needed
+- Graceful degradation on 429 errors
+
+For production LLM applications requiring true async, consider **AMC channels** (option 4) for event-driven architecture.
+
 ### ZCL_ORK_02_HTTP (HTML Handler)
 
 Terminal UI with xterm.js and AI controls:
