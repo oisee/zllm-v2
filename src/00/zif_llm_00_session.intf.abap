@@ -65,6 +65,26 @@ INTERFACE zif_llm_00_session PUBLIC.
          END OF ts_hyper_run.
   TYPES tt_hyper_runs TYPE STANDARD TABLE OF ts_hyper_run WITH EMPTY KEY.
 
+  "--------------------------------------------------------------------
+  " Plan item types (for structured task planning)
+  "--------------------------------------------------------------------
+  CONSTANTS:
+    c_plan_pending     TYPE string VALUE 'pending',
+    c_plan_in_progress TYPE string VALUE 'in_progress',
+    c_plan_completed   TYPE string VALUE 'completed',
+    c_plan_blocked     TYPE string VALUE 'blocked'.
+
+  TYPES: BEGIN OF ts_plan_item,
+           item_id     TYPE i,
+           content     TYPE string,      " What to do (imperative)
+           active_form TYPE string,      " Present continuous form
+           status      TYPE string,      " pending|in_progress|completed|blocked
+           notes       TYPE string,      " Optional notes/blockers
+           started_at  TYPE timestampl,
+           ended_at    TYPE timestampl,
+         END OF ts_plan_item.
+  TYPES tt_plan_items TYPE STANDARD TABLE OF ts_plan_item WITH EMPTY KEY.
+
   TYPES: BEGIN OF ts_session,
            session_id       TYPE string,
            question         TYPE string,
@@ -72,6 +92,7 @@ INTERFACE zif_llm_00_session PUBLIC.
            created_at       TYPE timestampl,
            updated_at       TYPE timestampl,
            packages         TYPE string_table,
+           plan             TYPE tt_plan_items,      " Investigation plan
            hyper_runs       TYPE tt_hyper_runs,
            findings         TYPE zif_llm_00_agent_ctx=>tt_findings,
            conclusions      TYPE tt_conclusions,
@@ -148,6 +169,26 @@ INTERFACE zif_llm_00_session PUBLIC.
   METHODS set_answer IMPORTING iv_ TYPE string.
   METHODS set_executor_answer IMPORTING iv_ TYPE string.
   METHODS set_appeal IMPORTING is_ TYPE ts_appeal.
+
+  "--------------------------------------------------------------------
+  " Plan management (Claude Code best practices)
+  "--------------------------------------------------------------------
+  METHODS set_plan
+    IMPORTING it_items TYPE tt_plan_items.
+
+  METHODS add_plan_item
+    IMPORTING iv_content     TYPE string
+              iv_active_form TYPE string
+    RETURNING VALUE(rv_id)   TYPE i.
+
+  METHODS update_plan_item
+    IMPORTING iv_item_id TYPE i
+              iv_status  TYPE string
+              iv_notes   TYPE string OPTIONAL.
+
+  METHODS get_plan RETURNING VALUE(rt_) TYPE tt_plan_items.
+
+  METHODS get_current_plan_item RETURNING VALUE(rs_) TYPE ts_plan_item.
 
   "--------------------------------------------------------------------
   " Data access

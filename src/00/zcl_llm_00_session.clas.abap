@@ -72,13 +72,22 @@ CLASS zcl_llm_00_session IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD generate_session_id.
-    DATA lv_uuid TYPE sysuuid_c22.
-    TRY.
-        lv_uuid = cl_system_uuid=>create_uuid_c22_static( ).
-      CATCH cx_uuid_error.
-        lv_uuid = sy-uzeit.
-    ENDTRY.
-    rv_ = |INV_{ sy-datum DATE = RAW }_{ sy-uzeit TIME = RAW }_{ lv_uuid+0(4) }|.
+    " Format: YYYY-MM-DD-HH-MM-SS-<topic>
+    DATA(lv_date) = |{ sy-datum+0(4) }-{ sy-datum+4(2) }-{ sy-datum+6(2) }|.
+    DATA(lv_time) = |{ sy-uzeit+0(2) }-{ sy-uzeit+2(2) }-{ sy-uzeit+4(2) }|.
+
+    " Extract topic from question (first 30 chars, sanitized)
+    DATA lv_topic TYPE string.
+    lv_topic = ms_-question.
+    IF strlen( lv_topic ) > 30.
+      lv_topic = lv_topic(30).
+    ENDIF.
+    " Replace special chars with underscore
+    TRANSLATE lv_topic USING ' _?_!_._,_:_;_/_\_$_#_@_&_*_(_)_'.
+    REPLACE ALL OCCURRENCES OF '__' IN lv_topic WITH '_'.
+    CONDENSE lv_topic NO-GAPS.
+
+    rv_ = |{ lv_date }-{ lv_time }-{ lv_topic }|.
   ENDMETHOD.
 
   METHOD get_current_executor.
@@ -229,6 +238,65 @@ CLASS zcl_llm_00_session IMPLEMENTATION.
     rt_ = ms_-hyper_runs.
   ENDMETHOD.
 
+  METHOD zif_llm_00_session~set_plan.
+    " Replace entire plan (from JSON or initial creation)
+    ms_-plan = it_items.
+    " Assign IDs if not set
+    LOOP AT ms_-plan REFERENCE INTO DATA(lr_item).
+      IF lr_item->item_id = 0.
+        lr_item->item_id = sy-tabix.
+      ENDIF.
+      IF lr_item->status IS INITIAL.
+        lr_item->status = zif_llm_00_session=>c_plan_pending.
+      ENDIF.
+    ENDLOOP.
+    GET TIME STAMP FIELD ms_-updated_at.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_session~add_plan_item.
+    DATA ls_item TYPE zif_llm_00_session=>ts_plan_item.
+    ls_item-item_id     = lines( ms_-plan ) + 1.
+    ls_item-content     = iv_content.
+    ls_item-active_form = iv_active_form.
+    ls_item-status      = zif_llm_00_session=>c_plan_pending.
+    APPEND ls_item TO ms_-plan.
+    rv_id = ls_item-item_id.
+    GET TIME STAMP FIELD ms_-updated_at.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_session~update_plan_item.
+    LOOP AT ms_-plan REFERENCE INTO DATA(lr_item) WHERE item_id = iv_item_id.
+      " Track timestamps for status transitions
+      IF iv_status = zif_llm_00_session=>c_plan_in_progress AND lr_item->started_at IS INITIAL.
+        GET TIME STAMP FIELD lr_item->started_at.
+      ENDIF.
+      IF iv_status = zif_llm_00_session=>c_plan_completed AND lr_item->ended_at IS INITIAL.
+        GET TIME STAMP FIELD lr_item->ended_at.
+      ENDIF.
+      lr_item->status = iv_status.
+      IF iv_notes IS SUPPLIED.
+        lr_item->notes = iv_notes.
+      ENDIF.
+      EXIT.
+    ENDLOOP.
+    GET TIME STAMP FIELD ms_-updated_at.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_session~get_plan.
+    rt_ = ms_-plan.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_session~get_current_plan_item.
+    " Return the first in_progress item, or first pending if none in progress
+    LOOP AT ms_-plan INTO rs_ WHERE status = zif_llm_00_session=>c_plan_in_progress.
+      RETURN.
+    ENDLOOP.
+    LOOP AT ms_-plan INTO rs_ WHERE status = zif_llm_00_session=>c_plan_pending.
+      RETURN.
+    ENDLOOP.
+    CLEAR rs_.
+  ENDMETHOD.
+
   METHOD zif_llm_00_session~to_json.
     rv_ = zcl_llm_00_json=>to_json( ms_ ).
   ENDMETHOD.
@@ -236,12 +304,36 @@ CLASS zcl_llm_00_session IMPLEMENTATION.
   METHOD zif_llm_00_session~to_markdown.
     DATA lv_nl TYPE string.
     DATA lv_cnt TYPE i.
+    DATA lv_check TYPE string.
     lv_nl = cl_abap_char_utilities=>newline.
 
     rv_ = `# Investigation Session` && lv_nl &&
           `**ID:** ` && ms_-session_id && lv_nl &&
           `**Question:** ` && ms_-question && lv_nl &&
           `**Status:** ` && ms_-status && lv_nl && lv_nl.
+
+    " Display plan if exists
+    IF ms_-plan IS NOT INITIAL.
+      rv_ = rv_ && `## Plan` && lv_nl.
+      LOOP AT ms_-plan INTO DATA(ls_plan).
+        CASE ls_plan-status.
+          WHEN zif_llm_00_session=>c_plan_completed.
+            lv_check = `[x]`.
+          WHEN zif_llm_00_session=>c_plan_in_progress.
+            lv_check = `[>]`.
+          WHEN zif_llm_00_session=>c_plan_blocked.
+            lv_check = `[!]`.
+          WHEN OTHERS.
+            lv_check = `[ ]`.
+        ENDCASE.
+        rv_ = rv_ && lv_check && ` ` && ls_plan-content.
+        IF ls_plan-status = zif_llm_00_session=>c_plan_in_progress.
+          rv_ = rv_ && ` *(` && ls_plan-active_form && `)*`.
+        ENDIF.
+        rv_ = rv_ && lv_nl.
+      ENDLOOP.
+      rv_ = rv_ && lv_nl.
+    ENDIF.
 
     LOOP AT ms_-hyper_runs INTO DATA(ls_run).
       rv_ = rv_ && `## Hypervisor Iteration ` && ls_run-hyper_id && lv_nl &&

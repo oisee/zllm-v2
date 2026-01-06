@@ -1,13 +1,13 @@
-class ZCL_LLM_00_PREDICTOKEN_TEST definition
-  public
-  create private .
+CLASS zcl_llm_00_predictoken_test DEFINITION
+  PUBLIC
+  CREATE PRIVATE .
 
-public section.
-protected section.
-private section.
+  PUBLIC SECTION.
+  PROTECTED SECTION.
+  PRIVATE SECTION.
 ENDCLASS.
 
 
 
-CLASS ZCL_LLM_00_PREDICTOKEN_TEST IMPLEMENTATION.
+CLASS zcl_llm_00_predictoken_test IMPLEMENTATION.
 ENDCLASS.

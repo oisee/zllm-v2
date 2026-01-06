@@ -17,6 +17,9 @@ CLASS zcl_llm_00_llm_response DEFINITION
       IMPORTING
         !iv_ TYPE sap_bool
         !io_ TYPE REF TO zif_llm_00_trace OPTIONAL .
+    CLASS-METHODS is_apc_context
+      RETURNING
+        VALUE(rv_) TYPE sap_bool .
   PROTECTED SECTION.
 private section.
 
@@ -93,22 +96,26 @@ CLASS ZCL_LLM_00_LLM_RESPONSE IMPLEMENTATION.
         rv_ = io_->response->get_cdata( ).
         me->_out( rv_ ).
         io_->close( ).
-        "me->raise_last_error( io_ ).
         zcx_s=>raise( rv_ ).
         RETURN.
       ENDIF.
+
+      " Check if running in APC context - WAIT is forbidden there
+      IF is_apc_context( ) = abap_true.
+        io_->close( ).
+        zcx_s=>raise( |[RATE_LIMIT] LLM returned 429. Retry in a moment.| ).
+      ENDIF.
+
       DATA(lv_wait) = zcl_llm=>rand_int( 15 ) + zcl_llm=>rand_int( mv_retry_count * 7 ).
       mv_retry_count = mv_retry_count + 1.
       WAIT UP TO lv_wait SECONDS.
       io_->send( ).
       rv_ = me->api_receive( io_ ).
-      "io_->close( ).
     ELSE.
       " Handle error
       rv_ = io_->response->get_cdata( ).
       me->_out( rv_ ).
       io_->close( ).
-      "me->raise_last_error( io_ ).
       zcx_s=>raise( rv_ ).
       RETURN.
     ENDIF.
@@ -131,6 +138,27 @@ CLASS ZCL_LLM_00_LLM_RESPONSE IMPLEMENTATION.
       iv_default = 15
     ).
 
+  ENDMETHOD.
+
+
+  METHOD is_apc_context.
+    " Check call stack for APC-related classes
+    " WAIT UP TO is forbidden in APC (WebSocket) context
+    DATA lt_callstack TYPE abap_callstack.
+
+    CALL FUNCTION 'SYSTEM_CALLSTACK'
+      IMPORTING
+        callstack = lt_callstack.
+
+    LOOP AT lt_callstack INTO DATA(ls_entry).
+      DATA(lv_name) = to_upper( ls_entry-mainprogram ).
+      " Check for APC class pool indicators
+      IF lv_name CS 'CL_APC' OR lv_name CS 'IF_APC'
+         OR lv_name CS 'ZCL_ORK' OR lv_name CS 'ZIF_APC'.
+        rv_ = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
 

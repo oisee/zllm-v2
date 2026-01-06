@@ -30,6 +30,9 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     METHODS get_trace
       RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_trace.
 
+    METHODS get_session
+      RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_session.
+
   PRIVATE SECTION.
     DATA mo_llm      TYPE REF TO zif_llm_00_llm_lazy.
     DATA mo_trace    TYPE REF TO zif_llm_00_trace.
@@ -41,6 +44,7 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     " Context-aware tools
     DATA mo_tool_finding TYPE REF TO zcl_llm_00_agent_t_finding.
     DATA mo_tool_doc     TYPE REF TO zcl_llm_00_agent_t_doc.
+    DATA mo_tool_plan    TYPE REF TO zcl_llm_00_agent_t_plan.
 
     METHODS constructor
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
@@ -112,6 +116,14 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_registry->register( NEW zcl_llm_00_agent_t_badi( ) ).
     mo_registry->register( NEW zcl_llm_00_agent_t_pricing( ) ).
 
+    " Report execution tool
+    mo_registry->register( NEW zcl_llm_00_agent_t_report( ) ).
+
+    " Planning tool (session-aware)
+    mo_tool_plan = NEW zcl_llm_00_agent_t_plan( ).
+    mo_tool_plan->set_session( mo_session ).
+    mo_registry->register( mo_tool_plan ).
+
     " Reporting tools (context-aware)
     mo_tool_finding = NEW zcl_llm_00_agent_t_finding( ).
     mo_tool_finding->set_context( mo_context ).
@@ -132,8 +144,23 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     ENDIF.
 
     rv_ = |You are an ABAP Research Agent specialized in investigating SAP codebases.\n\n| &&
-          |## Your Capabilities\n| &&
-          |You have these tools available:\n| &&
+          |## CRITICAL: Plan First\n| &&
+          |BEFORE starting any investigation, you MUST create a plan using write_plan.\n| &&
+          |This helps track progress and ensures thorough investigation.\n\n| &&
+          |Plan rules:\n| &&
+          |- Create plan items with content (imperative) and activeForm (present continuous)\n| &&
+          |- Keep exactly ONE item as in_progress at a time\n| &&
+          |- Mark items completed IMMEDIATELY after finishing\n| &&
+          |- Update plan status as you work\n\n| &&
+          |Example first action:\n| &&
+          |write_plan(items: [\n| &&
+          |  \{content: "Search for relevant objects", activeForm: "Searching for objects", status: "in_progress"\},\n| &&
+          |  \{content: "Read and analyze source code", activeForm: "Analyzing source code", status: "pending"\},\n| &&
+          |  \{content: "Investigate dependencies", activeForm: "Investigating dependencies", status: "pending"\},\n| &&
+          |  \{content: "Document findings", activeForm: "Documenting findings", status: "pending"\}\n| &&
+          |])\n\n| &&
+          |## Your Tools\n| &&
+          |- **write_plan**: Create/update investigation plan (USE THIS FIRST!)\n| &&
           |- **search_object**: Find objects by name pattern (use * as wildcard)\n| &&
           |- **get_source**: Read source code of programs, classes, functions, interfaces\n| &&
           |- **get_callers**: Find what calls an object (where-used / impact analysis)\n| &&
@@ -142,29 +169,27 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
           |- **query_table**: Query data from tables (SELECT with WHERE)\n| &&
           |- **get_cds**: Get CDS view DDL source and base objects\n| &&
           |- **grep_source**: Search for patterns across source code in packages\n| &&
-          |- **read_buffer**: Read chunks from large buffered responses (use id/offset/length)\n| &&
+          |- **read_buffer**: Read chunks from large buffered responses\n| &&
           |- **search_buffer**: Search within buffered content by pattern\n| &&
-          |- **get_messages**: Get message class texts from SE91 (error messages)\n| &&
-          |- **get_domain_values**: Get domain fixed values and descriptions\n| &&
-          |- **get_enhancements**: Find BAdI implementations and enhancement spots\n| &&
-          |- **get_pricing_procedure**: Get pricing procedure steps and condition types\n| &&
-          |- **add_finding**: Record important discoveries during investigation\n| &&
+          |- **get_messages**: Get message class texts from SE91\n| &&
+          |- **get_domain_values**: Get domain fixed values\n| &&
+          |- **get_enhancements**: Find BAdI implementations\n| &&
+          |- **get_pricing_procedure**: Get pricing procedure config\n| &&
+          |- **run_report**: Run ABAP report and capture ALV output\n| &&
+          |- **add_finding**: Record important discoveries\n| &&
           |- **create_doc**: Generate markdown documentation\n\n| &&
           |## Large Response Handling\n| &&
           |When a tool returns a large result, it will be truncated and stored in a buffer.\n| &&
-          |You will see a message like: [TRUNCATED - buffer_id:XXX, total:NNN chars]\n| &&
-          |Use read_buffer(id, offset, length) to read more or search_buffer(id, pattern) to find specific content.\n\n| &&
+          |Use read_buffer(id, offset, length) or search_buffer(id, pattern) to access more.\n\n| &&
           |## Current Investigation\n| &&
           |**Question:** { iv_question }\n| &&
           |**Scope:** { lv_packages }\n\n| &&
-          |## Instructions\n| &&
-          |1. Analyze the question and plan your investigation\n| &&
-          |2. Use search_object to find relevant objects\n| &&
-          |3. Use get_source to read and understand code\n| &&
-          |4. Use get_callers/get_callees for dependency analysis\n| &&
-          |5. Use add_finding to record key discoveries\n| &&
-          |6. When done, use create_doc with type=summary to generate a report\n| &&
-          |7. Provide a concise final answer\n\n| &&
+          |## Workflow\n| &&
+          |1. write_plan - Create your investigation plan (REQUIRED FIRST STEP)\n| &&
+          |2. Execute plan items, updating status as you go\n| &&
+          |3. Use add_finding to record key discoveries\n| &&
+          |4. When done, create_doc with type=summary\n| &&
+          |5. Provide concise final answer\n\n| &&
           |Be thorough but efficient. Focus on answering the question.\n|.
   ENDMETHOD.
 
@@ -174,15 +199,31 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_context->set_question( iv_question ).
     mo_context->set_packages( mt_packages ).
 
+    " Create session if not provided
+    IF mo_session IS NOT BOUND.
+      mo_session = zcl_llm_00_session=>new(
+        iv_question = iv_question
+        it_packages = mt_packages
+      ).
+      " Update plan tool with session reference
+      IF mo_tool_plan IS BOUND.
+        mo_tool_plan->set_session( mo_session ).
+      ENDIF.
+    ENDIF.
+
+    " Start hypervisor run (executor run is tracked inside)
+    mo_session->start_hyper_run( ).
+
     " Build prompt with system context
     DATA(lv_prompt) = build_system_prompt( iv_question ).
     lv_prompt = lv_prompt && |\n\nNow investigate: { iv_question }|.
 
-    " Create executor with our registry
+    " Create executor with our registry and session
     DATA(lo_executor) = zcl_llm_00_executor=>new(
       io_llm      = mo_llm
       io_registry = mo_registry
       io_trace    = mo_trace
+      io_session  = mo_session
     ).
 
     " Run investigation
@@ -190,6 +231,29 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
       iv_prompt         = lv_prompt
       iv_max_iterations = iv_max_iterations
     ).
+
+    " Copy findings from context to session
+    LOOP AT mo_context->get_findings( ) INTO DATA(ls_finding).
+      mo_session->add_finding(
+        iv_category = ls_finding-category
+        iv_title    = ls_finding-title
+        iv_content  = ls_finding-description
+      ).
+    ENDLOOP.
+
+    " End hypervisor run
+    DATA(lv_verdict) = COND string(
+      WHEN ls_exec_result-success = abap_true THEN 'COMPLETE'
+      ELSE 'ERROR'
+    ).
+    mo_session->end_hyper_run(
+      iv_verdict  = lv_verdict
+      iv_feedback = ls_exec_result-error
+    ).
+
+    " Set final answer and save session
+    mo_session->set_answer( ls_exec_result-answer ).
+    zcl_llm_00_session_store=>get_instance( )->save( mo_session ).
 
     " Build result
     rs_-success    = ls_exec_result-success.
@@ -199,6 +263,7 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     rs_-error      = ls_exec_result-error.
     rs_-findings   = mo_context->get_findings( ).
     rs_-artifacts  = mo_context->get_artifacts( ).
+    rs_-session_id = mo_session->get_id( ).
   ENDMETHOD.
 
   METHOD get_context.
@@ -207,6 +272,10 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
 
   METHOD get_trace.
     ro_ = mo_trace.
+  ENDMETHOD.
+
+  METHOD get_session.
+    ro_ = mo_session.
   ENDMETHOD.
 
 ENDCLASS.
