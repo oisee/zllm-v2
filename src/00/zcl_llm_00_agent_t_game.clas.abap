@@ -1,7 +1,7 @@
 *&---------------------------------------------------------------------*
 *& Class ZCL_LLM_00_AGENT_T_GAME
 *& Tool for interacting with Z-Machine text adventure games
-*& Allows AI agent to play interactive fiction
+*& Features: Map tracking, inventory, obstacles, hybrid summarization
 *&---------------------------------------------------------------------*
 CLASS zcl_llm_00_agent_t_game DEFINITION PUBLIC FINAL
   INHERITING FROM zcl_llm_00_tool_custom CREATE PUBLIC.
@@ -31,69 +31,65 @@ CLASS zcl_llm_00_agent_t_game DEFINITION PUBLIC FINAL
            END OF ts_location.
     TYPES tt_locations TYPE STANDARD TABLE OF ts_location WITH KEY name.
 
-    "! Set the Z-Machine instance for the game (runs initial output)
-    METHODS set_zmachine
-      IMPORTING io_zmachine TYPE REF TO zcl_ork_00_zmachine.
+    TYPES: BEGIN OF ts_map_edge,
+             from      TYPE string,
+             direction TYPE string,
+             to        TYPE string,
+           END OF ts_map_edge.
+    TYPES tt_map_edges TYPE STANDARD TABLE OF ts_map_edge WITH EMPTY KEY.
 
-    "! Attach to an already-initialized Z-Machine (no run, no intro capture)
-    METHODS attach_zmachine
-      IMPORTING io_zmachine TYPE REF TO zcl_ork_00_zmachine.
+    " Structured tracking types
+    TYPES: BEGIN OF ts_inventory_item,
+             name     TYPE string,
+             location TYPE string,
+             move     TYPE i,
+           END OF ts_inventory_item.
+    TYPES tt_inventory TYPE STANDARD TABLE OF ts_inventory_item WITH EMPTY KEY.
 
-    "! Get the current game output (clears buffer)
-    METHODS get_output
-      RETURNING VALUE(rv_) TYPE string.
+    TYPES: BEGIN OF ts_obstacle,
+             location      TYPE string,
+             description   TYPE string,
+             obstacle_type TYPE string,
+             move          TYPE i,
+           END OF ts_obstacle.
+    TYPES tt_obstacles TYPE STANDARD TABLE OF ts_obstacle WITH EMPTY KEY.
 
-    "! Check if game is still running
-    METHODS is_running
-      RETURNING VALUE(rv_) TYPE abap_bool.
+    TYPES: BEGIN OF ts_failed_cmd,
+             command  TYPE string,
+             response TYPE string,
+             location TYPE string,
+             move     TYPE i,
+           END OF ts_failed_cmd.
+    TYPES tt_failed_cmds TYPE STANDARD TABLE OF ts_failed_cmd WITH EMPTY KEY.
 
-    "! Get move count
-    METHODS get_move_count
-      RETURNING VALUE(rv_) TYPE i.
-
-    "! Get full transcript
-    METHODS get_transcript
-      RETURNING VALUE(rt_) TYPE tt_transcript.
-
-    "! Get transcript as text
-    METHODS get_transcript_text
-      RETURNING VALUE(rv_) TYPE string.
-
-    "! Get formatted context for AI prompt with compression
+    METHODS set_zmachine IMPORTING io_zmachine TYPE REF TO zcl_ork_00_zmachine.
+    METHODS attach_zmachine IMPORTING io_zmachine TYPE REF TO zcl_ork_00_zmachine.
+    METHODS get_output RETURNING VALUE(rv_) TYPE string.
+    METHODS is_running RETURNING VALUE(rv_) TYPE abap_bool.
+    METHODS get_move_count RETURNING VALUE(rv_) TYPE i.
+    METHODS get_transcript RETURNING VALUE(rt_) TYPE tt_transcript.
+    METHODS get_transcript_text RETURNING VALUE(rv_) TYPE string.
     METHODS get_context_for_prompt
       IMPORTING iv_recent_moves TYPE i DEFAULT 10
                 iv_max_chars    TYPE i DEFAULT 0
       RETURNING VALUE(rv_)      TYPE string.
-
-    "! Set/get intro text (initial game output)
     METHODS set_intro IMPORTING iv_ TYPE string.
     METHODS get_intro RETURNING VALUE(rv_) TYPE string.
-
-    "! Compress old moves into summary, keep recent N
     METHODS compress_history IMPORTING iv_keep_recent TYPE i DEFAULT 5.
-
-    "! Get the compressed summary
     METHODS get_compressed_summary RETURNING VALUE(rv_) TYPE string.
-
-    "! Get current location name
+    METHODS get_structured_summary RETURNING VALUE(rv_) TYPE string.
     METHODS get_current_location RETURNING VALUE(rv_) TYPE string.
-
-    "! Get all discovered locations (map)
     METHODS get_map RETURNING VALUE(rt_) TYPE tt_locations.
-
-    "! Get map as ASCII text
     METHODS get_map_text RETURNING VALUE(rv_) TYPE string.
-
-    "! Export full session as markdown
+    METHODS get_map_edges RETURNING VALUE(rt_) TYPE tt_map_edges.
+    METHODS get_inventory RETURNING VALUE(rt_) TYPE tt_inventory.
+    METHODS get_obstacles RETURNING VALUE(rt_) TYPE tt_obstacles.
+    METHODS get_failed_commands RETURNING VALUE(rt_) TYPE tt_failed_cmds.
     METHODS export_markdown RETURNING VALUE(rv_) TYPE string.
-
-    "! Export full session as JSON
     METHODS export_json RETURNING VALUE(rv_) TYPE string.
-
-    "! Log a move from external source (for player tracking)
-    METHODS log_move
-      IMPORTING iv_command  TYPE string
-                iv_response TYPE string.
+    METHODS log_move IMPORTING iv_command TYPE string iv_response TYPE string.
+    METHODS set_model_info IMPORTING iv_model_name TYPE string iv_env_file TYPE string.
+    METHODS get_visit_trace RETURNING VALUE(rv_) TYPE string.
 
   PROTECTED SECTION.
     METHODS get_name        REDEFINITION.
@@ -111,26 +107,23 @@ CLASS zcl_llm_00_agent_t_game DEFINITION PUBLIC FINAL
     DATA mv_compressed_summary TYPE string.
     DATA mv_current_location TYPE string.
     DATA mt_locations TYPE tt_locations.
-    DATA mv_last_direction TYPE string.
     DATA mv_last_command TYPE string.
     DATA mv_repeat_count TYPE i.
+    DATA mv_model_name TYPE string.
+    DATA mv_env_file TYPE string.
+    DATA mt_inventory TYPE tt_inventory.
+    DATA mt_obstacles TYPE tt_obstacles.
+    DATA mt_failed_cmds TYPE tt_failed_cmds.
+    DATA mt_achievements TYPE string_table.
     CONSTANTS c_max_repeats TYPE i VALUE 2.
 
-    METHODS strip_prompt
-      CHANGING cv_output TYPE string.
-
-    METHODS parse_location
-      IMPORTING iv_response TYPE string
-      RETURNING VALUE(rv_)  TYPE string.
-
-    METHODS update_map
-      IMPORTING iv_command  TYPE string
-                iv_response TYPE string.
-
-    METHODS is_direction
-      IMPORTING iv_command    TYPE string
-      RETURNING VALUE(rv_dir) TYPE string.
-
+    METHODS strip_prompt CHANGING cv_output TYPE string.
+    METHODS parse_location IMPORTING iv_response TYPE string RETURNING VALUE(rv_) TYPE string.
+    METHODS update_map IMPORTING iv_command TYPE string iv_response TYPE string.
+    METHODS is_direction IMPORTING iv_command TYPE string RETURNING VALUE(rv_dir) TYPE string.
+    METHODS parse_inventory IMPORTING iv_command TYPE string iv_response TYPE string.
+    METHODS parse_obstacles IMPORTING iv_command TYPE string iv_response TYPE string.
+    METHODS track_failure IMPORTING iv_command TYPE string iv_response TYPE string.
 ENDCLASS.
 
 CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
@@ -140,25 +133,20 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
     mv_move_count = 0.
     mv_game_ended = abap_false.
     CLEAR: mv_output_buffer, mt_transcript, mv_intro, mv_compressed_summary,
-           mv_current_location, mt_locations, mv_last_direction,
-           mv_last_command, mv_repeat_count.
+           mv_current_location, mt_locations, mv_last_command, mv_repeat_count,
+           mt_inventory, mt_obstacles, mt_failed_cmds, mt_achievements.
 
-    " Run initial game output (intro text)
     IF mo_zmachine IS BOUND.
       mo_zmachine->run( ).
       DATA(ls_status) = mo_zmachine->get_status( ).
       mv_output_buffer = ls_status-output.
       strip_prompt( CHANGING cv_output = mv_output_buffer ).
       mv_intro = mv_output_buffer.
-
-      " Parse initial location
       mv_current_location = parse_location( mv_output_buffer ).
       IF mv_current_location IS NOT INITIAL.
         APPEND VALUE ts_location(
-          name        = mv_current_location
-          description = mv_output_buffer
-          visit_count = 1
-          first_visit = 0
+          name = mv_current_location description = mv_output_buffer
+          visit_count = 1 first_visit = 0
         ) TO mt_locations.
       ENDIF.
     ENDIF.
@@ -169,26 +157,46 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
     mv_move_count = 0.
     mv_game_ended = abap_false.
     CLEAR: mv_output_buffer, mt_transcript, mv_compressed_summary,
-           mv_current_location, mt_locations, mv_last_direction,
-           mv_last_command, mv_repeat_count.
-
+           mv_current_location, mt_locations, mv_last_command, mv_repeat_count,
+           mt_inventory, mt_obstacles, mt_failed_cmds, mt_achievements.
     IF mo_zmachine IS BOUND.
       DATA(ls_status) = mo_zmachine->get_status( ).
       mv_game_ended = xsdbool( ls_status-running = abap_false ).
     ENDIF.
   ENDMETHOD.
 
+  METHOD set_model_info.
+    mv_model_name = iv_model_name.
+    mv_env_file = iv_env_file.
+  ENDMETHOD.
+
+  METHOD get_visit_trace.
+    DATA lv_prev TYPE string.
+    LOOP AT mt_transcript INTO DATA(ls).
+      IF ls-location IS NOT INITIAL AND ls-location <> lv_prev.
+        IF rv_ IS NOT INITIAL. rv_ = rv_ && ` -> `. ENDIF.
+        rv_ = rv_ && ls-location.
+        lv_prev = ls-location.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD get_map_edges.
+    LOOP AT mt_locations INTO DATA(ls_loc).
+      LOOP AT ls_loc-connections INTO DATA(ls_conn).
+        APPEND VALUE ts_map_edge(
+          from = ls_loc-name direction = ls_conn-direction to = ls_conn-destination
+        ) TO rt_.
+      ENDLOOP.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD get_output.
-    rv_ = mv_output_buffer.
-    CLEAR mv_output_buffer.
+    rv_ = mv_output_buffer. CLEAR mv_output_buffer.
   ENDMETHOD.
 
   METHOD is_running.
-    IF mo_zmachine IS NOT BOUND.
-      rv_ = abap_false.
-      RETURN.
-    ENDIF.
-    rv_ = xsdbool( mv_game_ended = abap_false ).
+    rv_ = xsdbool( mo_zmachine IS BOUND AND mv_game_ended = abap_false ).
   ENDMETHOD.
 
   METHOD get_move_count.
@@ -200,46 +208,26 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_description.
-    rv_ = 'Send a command to the text adventure game. ' &&
-          'The game responds to natural language commands like: ' &&
-          'north, south, east, west, look, examine <object>, take <object>, ' &&
-          'open <object>, inventory, etc. ' &&
-          'Explore the world, solve puzzles, and try to complete the adventure!'.
+    rv_ = 'Send command to text adventure: north/south/east/west, look, examine, take, open, inventory'.
   ENDMETHOD.
 
   METHOD define_params.
-    add_param( iv_name = 'command'
-               iv_desc = 'The command to send to the game. Examples: look, go north, take lamp, examine mailbox, inventory, help, quit' ).
+    add_param( iv_name = 'command' iv_desc = 'Command: look, go north, take lamp, examine X, inventory' ).
   ENDMETHOD.
 
   METHOD execute.
-    DATA lv_command TYPE string.
+    IF mo_zmachine IS NOT BOUND. fail( 'No game loaded.' ). RETURN. ENDIF.
+    IF mv_game_ended = abap_true. rv_ = '[GAME OVER]'. RETURN. ENDIF.
 
-    IF mo_zmachine IS NOT BOUND.
-      fail( 'No game loaded. Z-Machine not initialized.' ).
-      RETURN.
-    ENDIF.
-
-    IF mv_game_ended = abap_true.
-      rv_ = '[GAME OVER] The game has ended. No more commands accepted.'.
-      RETURN.
-    ENDIF.
-
-    lv_command = get_arg( 'command' ).
-    IF lv_command IS INITIAL.
-      fail( 'Please provide a command to send to the game.' ).
-      RETURN.
-    ENDIF.
+    DATA(lv_command) = get_arg( 'command' ).
+    IF lv_command IS INITIAL. fail( 'Provide a command.' ). RETURN. ENDIF.
 
     DATA(lv_cmd_upper) = to_upper( lv_command ).
     IF lv_cmd_upper = 'QUIT' OR lv_cmd_upper = 'Q'.
-      mv_game_ended = abap_true.
-      rv_ = '[You have quit the game.]'.
-      RETURN.
+      mv_game_ended = abap_true. rv_ = '[Quit]'. RETURN.
     ENDIF.
 
     mv_move_count = mv_move_count + 1.
-
     mo_zmachine->provide_input( lv_command ).
     mo_zmachine->run( ).
 
@@ -247,107 +235,242 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
     DATA(lv_output) = ls_status-output.
     strip_prompt( CHANGING cv_output = lv_output ).
 
-    " Loop detection - check for empty/repeated responses (not command)
     DATA(lv_cmd_lower) = to_lower( lv_command ).
-    IF lv_output IS INITIAL OR strlen( lv_output ) < 5.
-      " Empty or very short response
-      IF lv_cmd_lower = mv_last_command.
-        mv_repeat_count = mv_repeat_count + 1.
-        IF mv_repeat_count > c_max_repeats.
-          lv_output = |[NO RESPONSE] Command "{ lv_command }" gave no output { mv_repeat_count } times. | &&
-                      |Try something different: look, inventory, go <direction>, or examine <object>.|.
-        ENDIF.
-      ELSE.
-        mv_last_command = lv_cmd_lower.
-        mv_repeat_count = 1.
-      ENDIF.
+    IF lv_cmd_lower = mv_last_command.
+      mv_repeat_count = mv_repeat_count + 1.
     ELSE.
-      " Got valid response - reset counter
-      mv_last_command = lv_cmd_lower.
-      mv_repeat_count = 0.
+      mv_last_command = lv_cmd_lower. mv_repeat_count = 1.
+    ENDIF.
+
+    DATA(lv_nl) = cl_abap_char_utilities=>newline.
+    IF mv_repeat_count > c_max_repeats.
+      IF lv_output IS INITIAL OR strlen( lv_output ) < 5.
+        lv_output = |[NO RESPONSE] "{ lv_command }" x{ mv_repeat_count }. Try something else.|.
+      ELSE.
+        lv_output = lv_output && lv_nl && |[REPEATED { mv_repeat_count }x] Try: go <dir>, examine, take.|.
+      ENDIF.
     ENDIF.
 
     IF ls_status-running = abap_false.
       mv_game_ended = abap_true.
-      lv_output = lv_output && cl_abap_char_utilities=>newline && '[GAME OVER]'.
+      lv_output = lv_output && lv_nl && '[GAME OVER]'.
+      APPEND |Game ended at move { mv_move_count }| TO mt_achievements.
     ENDIF.
 
     mv_output_buffer = lv_output.
-
-    " Update map tracking
     update_map( iv_command = lv_command iv_response = lv_output ).
+    parse_inventory( iv_command = lv_command iv_response = lv_output ).
+    parse_obstacles( iv_command = lv_command iv_response = lv_output ).
+    track_failure( iv_command = lv_command iv_response = lv_output ).
 
     APPEND VALUE #(
-      move     = mv_move_count
-      command  = lv_command
-      response = lv_output
-      location = mv_current_location
+      move = mv_move_count command = lv_command
+      response = lv_output location = mv_current_location
     ) TO mt_transcript.
 
-    rv_ = |[Move { mv_move_count }]| && cl_abap_char_utilities=>newline && lv_output.
+    rv_ = |[Move { mv_move_count }]| && lv_nl && lv_output.
   ENDMETHOD.
 
   METHOD log_move.
-    " Log a move from external source (player mode)
     mv_move_count = mv_move_count + 1.
     update_map( iv_command = iv_command iv_response = iv_response ).
-
+    parse_inventory( iv_command = iv_command iv_response = iv_response ).
+    parse_obstacles( iv_command = iv_command iv_response = iv_response ).
+    track_failure( iv_command = iv_command iv_response = iv_response ).
     APPEND VALUE #(
-      move     = mv_move_count
-      command  = iv_command
-      response = iv_response
-      location = mv_current_location
+      move = mv_move_count command = iv_command
+      response = iv_response location = mv_current_location
     ) TO mt_transcript.
+  ENDMETHOD.
+
+  METHOD parse_inventory.
+    DATA(lv_cmd) = to_lower( iv_command ).
+    DATA(lv_resp) = to_lower( iv_response ).
+
+    IF ( lv_cmd CS 'take' OR lv_cmd CS 'get' OR lv_cmd CS 'pick' ) AND
+       ( lv_resp CS 'taken' OR lv_resp CS 'ok' OR lv_resp CS 'you have' ).
+      DATA(lv_item) = iv_command.
+      REPLACE FIRST OCCURRENCE OF REGEX '^(take|get|pick up)\s+' IN lv_item WITH `` IGNORING CASE.
+      CONDENSE lv_item.
+      IF lv_item IS NOT INITIAL AND NOT line_exists( mt_inventory[ name = lv_item ] ).
+        APPEND VALUE ts_inventory_item( name = lv_item location = mv_current_location move = mv_move_count ) TO mt_inventory.
+        APPEND |Took { lv_item }| TO mt_achievements.
+      ENDIF.
+    ENDIF.
+
+    IF lv_cmd CS 'drop' AND ( lv_resp CS 'dropped' OR lv_resp CS 'ok' ).
+      DATA(lv_drop) = iv_command.
+      REPLACE FIRST OCCURRENCE OF REGEX '^drop\s+' IN lv_drop WITH `` IGNORING CASE.
+      DELETE mt_inventory WHERE name = lv_drop.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD parse_obstacles.
+    DATA(lv_resp) = to_lower( iv_response ).
+    DATA(lv_cmd) = to_lower( iv_command ).
+
+    IF lv_resp CS 'locked' OR lv_resp CS 'need a key'.
+      IF NOT line_exists( mt_obstacles[ location = mv_current_location obstacle_type = 'locked' ] ).
+        APPEND VALUE ts_obstacle(
+          location = mv_current_location description = |Locked: { iv_command }|
+          obstacle_type = 'locked' move = mv_move_count
+        ) TO mt_obstacles.
+      ENDIF.
+    ENDIF.
+
+    IF lv_resp CS 'troll' OR lv_resp CS 'attacks' OR lv_resp CS 'thief' OR lv_resp CS 'grue'.
+      DATA(lv_enemy) = COND string(
+        WHEN lv_resp CS 'troll' THEN 'troll'
+        WHEN lv_resp CS 'thief' THEN 'thief'
+        WHEN lv_resp CS 'grue' THEN 'grue'
+        ELSE 'enemy' ).
+      IF NOT line_exists( mt_obstacles[ location = mv_current_location obstacle_type = lv_enemy ] ).
+        APPEND VALUE ts_obstacle(
+          location = mv_current_location description = |Enemy: { lv_enemy }|
+          obstacle_type = lv_enemy move = mv_move_count
+        ) TO mt_obstacles.
+      ENDIF.
+    ENDIF.
+
+    IF lv_resp CS 'too dark' OR lv_resp CS 'pitch black'.
+      IF NOT line_exists( mt_obstacles[ location = mv_current_location obstacle_type = 'dark' ] ).
+        APPEND VALUE ts_obstacle(
+          location = mv_current_location description = 'Too dark'
+          obstacle_type = 'dark' move = mv_move_count
+        ) TO mt_obstacles.
+      ENDIF.
+    ENDIF.
+
+    IF ( lv_cmd CS 'kill' OR lv_cmd CS 'attack' ) AND
+       ( lv_resp CS 'dead' OR lv_resp CS 'defeated' ).
+      APPEND |Defeated enemy at { mv_current_location }| TO mt_achievements.
+    ENDIF.
+    IF ( lv_cmd CS 'unlock' OR lv_cmd CS 'open' ) AND
+       ( lv_resp CS 'opens' OR lv_resp CS 'unlocked' OR lv_resp CS 'reveals' ).
+      APPEND |Opened at { mv_current_location }| TO mt_achievements.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD track_failure.
+    DATA(lv_resp) = to_lower( iv_response ).
+    IF lv_resp CS 'can''t' OR lv_resp CS 'cannot' OR lv_resp CS 'won''t' OR
+       lv_resp CS 'nothing happens' OR lv_resp CS 'don''t see' OR lv_resp CS 'already'.
+      DATA(lv_cmd_lower) = to_lower( iv_command ).
+      IF NOT line_exists( mt_failed_cmds[ command = lv_cmd_lower location = mv_current_location ] ).
+        APPEND VALUE ts_failed_cmd(
+          command = lv_cmd_lower response = iv_response
+          location = mv_current_location move = mv_move_count
+        ) TO mt_failed_cmds.
+      ENDIF.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD get_inventory.
+    rt_ = mt_inventory.
+  ENDMETHOD.
+
+  METHOD get_obstacles.
+    rt_ = mt_obstacles.
+  ENDMETHOD.
+
+  METHOD get_failed_commands.
+    rt_ = mt_failed_cmds.
+  ENDMETHOD.
+
+  METHOD get_structured_summary.
+    DATA(lv_nl) = cl_abap_char_utilities=>newline.
+
+    IF mt_inventory IS NOT INITIAL.
+      rv_ = |INVENTORY: |.
+      LOOP AT mt_inventory INTO DATA(ls_item).
+        IF sy-tabix > 1. rv_ = rv_ && ', '. ENDIF.
+        rv_ = rv_ && ls_item-name.
+      ENDLOOP.
+      rv_ = rv_ && lv_nl.
+    ENDIF.
+
+    rv_ = rv_ && |EXPLORED: { lines( mt_locations ) } locations|.
+    IF mv_current_location IS NOT INITIAL. rv_ = rv_ && | (at { mv_current_location })|. ENDIF.
+    rv_ = rv_ && lv_nl.
+
+    IF mt_obstacles IS NOT INITIAL.
+      rv_ = rv_ && |OBSTACLES: |.
+      LOOP AT mt_obstacles INTO DATA(ls_obs).
+        IF sy-tabix > 1. rv_ = rv_ && '; '. ENDIF.
+        rv_ = rv_ && |{ ls_obs-obstacle_type }@{ ls_obs-location }|.
+      ENDLOOP.
+      rv_ = rv_ && lv_nl.
+    ENDIF.
+
+    IF mt_achievements IS NOT INITIAL.
+      rv_ = rv_ && |DONE: |.
+      DATA(lv_cnt) = 0.
+      LOOP AT mt_achievements INTO DATA(lv_ach).
+        lv_cnt = lv_cnt + 1.
+        IF lv_cnt > 5. rv_ = rv_ && |...|. EXIT. ENDIF.
+        IF lv_cnt > 1. rv_ = rv_ && '; '. ENDIF.
+        rv_ = rv_ && lv_ach.
+      ENDLOOP.
+      rv_ = rv_ && lv_nl.
+    ENDIF.
+
+    IF mt_failed_cmds IS NOT INITIAL.
+      rv_ = rv_ && |FAILED: |.
+      lv_cnt = 0.
+      LOOP AT mt_failed_cmds INTO DATA(ls_fail).
+        lv_cnt = lv_cnt + 1.
+        IF lv_cnt > 5. rv_ = rv_ && '...'. EXIT. ENDIF.
+        IF lv_cnt > 1. rv_ = rv_ && ', '. ENDIF.
+        rv_ = rv_ && |"{ ls_fail-command }"|.
+      ENDLOOP.
+      rv_ = rv_ && lv_nl.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD compress_history.
+    DATA(lv_nl) = cl_abap_char_utilities=>newline.
+    DATA(lv_total) = lines( mt_transcript ).
+    IF lv_total <= iv_keep_recent. RETURN. ENDIF.
+
+    DATA(lv_compress_until) = lv_total - iv_keep_recent.
+
+    mv_compressed_summary =
+      |[CONTEXT COMPACTED] { lv_compress_until } earlier moves summarized.| && lv_nl &&
+      |Refer to STATUS for inventory/achievements. Focus on RECENT MOVES.| && lv_nl && lv_nl &&
+      |=== SESSION STATUS ===| && lv_nl && get_structured_summary( ).
+
+    DELETE mt_transcript TO lv_compress_until.
+  ENDMETHOD.
+
+  METHOD get_compressed_summary.
+    rv_ = mv_compressed_summary.
   ENDMETHOD.
 
   METHOD is_direction.
     DATA(lv_cmd) = to_lower( iv_command ).
-
-    " Check for direction commands
-    IF lv_cmd = 'n' OR lv_cmd = 'north' OR lv_cmd CS 'go north'.
-      rv_dir = 'north'.
-    ELSEIF lv_cmd = 's' OR lv_cmd = 'south' OR lv_cmd CS 'go south'.
-      rv_dir = 'south'.
-    ELSEIF lv_cmd = 'e' OR lv_cmd = 'east' OR lv_cmd CS 'go east'.
-      rv_dir = 'east'.
-    ELSEIF lv_cmd = 'w' OR lv_cmd = 'west' OR lv_cmd CS 'go west'.
-      rv_dir = 'west'.
-    ELSEIF lv_cmd = 'u' OR lv_cmd = 'up' OR lv_cmd CS 'go up'.
-      rv_dir = 'up'.
-    ELSEIF lv_cmd = 'd' OR lv_cmd = 'down' OR lv_cmd CS 'go down'.
-      rv_dir = 'down'.
-    ELSEIF lv_cmd = 'ne' OR lv_cmd = 'northeast'.
-      rv_dir = 'northeast'.
-    ELSEIF lv_cmd = 'nw' OR lv_cmd = 'northwest'.
-      rv_dir = 'northwest'.
-    ELSEIF lv_cmd = 'se' OR lv_cmd = 'southeast'.
-      rv_dir = 'southeast'.
-    ELSEIF lv_cmd = 'sw' OR lv_cmd = 'southwest'.
-      rv_dir = 'southwest'.
-    ELSEIF lv_cmd CS 'enter' OR lv_cmd CS 'exit'.
-      rv_dir = 'in/out'.
+    IF lv_cmd = 'n' OR lv_cmd = 'north' OR lv_cmd CS 'go north'. rv_dir = 'north'.
+    ELSEIF lv_cmd = 's' OR lv_cmd = 'south' OR lv_cmd CS 'go south'. rv_dir = 'south'.
+    ELSEIF lv_cmd = 'e' OR lv_cmd = 'east' OR lv_cmd CS 'go east'. rv_dir = 'east'.
+    ELSEIF lv_cmd = 'w' OR lv_cmd = 'west' OR lv_cmd CS 'go west'. rv_dir = 'west'.
+    ELSEIF lv_cmd = 'u' OR lv_cmd = 'up' OR lv_cmd CS 'go up'. rv_dir = 'up'.
+    ELSEIF lv_cmd = 'd' OR lv_cmd = 'down' OR lv_cmd CS 'go down'. rv_dir = 'down'.
+    ELSEIF lv_cmd = 'ne' OR lv_cmd = 'northeast'. rv_dir = 'northeast'.
+    ELSEIF lv_cmd = 'nw' OR lv_cmd = 'northwest'. rv_dir = 'northwest'.
+    ELSEIF lv_cmd = 'se' OR lv_cmd = 'southeast'. rv_dir = 'southeast'.
+    ELSEIF lv_cmd = 'sw' OR lv_cmd = 'southwest'. rv_dir = 'southwest'.
+    ELSEIF lv_cmd CS 'enter' OR lv_cmd CS 'exit'. rv_dir = 'in/out'.
     ENDIF.
   ENDMETHOD.
 
   METHOD parse_location.
-    " Extract room name (usually first non-empty line)
     DATA lt_lines TYPE string_table.
     SPLIT iv_response AT cl_abap_char_utilities=>newline INTO TABLE lt_lines.
-
     LOOP AT lt_lines INTO DATA(lv_line).
-      " Skip empty lines
-      IF lv_line IS INITIAL.
-        CONTINUE.
-      ENDIF.
-      " Skip lines that look like descriptions (lowercase start or long)
-      DATA(lv_first_char) = lv_line+0(1).
-      IF lv_first_char >= 'a' AND lv_first_char <= 'z'.
-        CONTINUE.
-      ENDIF.
-      " Room names are typically short, capitalized titles
+      IF lv_line IS INITIAL. CONTINUE. ENDIF.
+      DATA(lv_first) = lv_line+0(1).
+      IF lv_first >= 'a' AND lv_first <= 'z'. CONTINUE. ENDIF.
       IF strlen( lv_line ) < 50 AND lv_line NA '.!?'.
-        rv_ = lv_line.
-        RETURN.
+        rv_ = lv_line. RETURN.
       ENDIF.
     ENDLOOP.
   ENDMETHOD.
@@ -355,70 +478,34 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
   METHOD update_map.
     DATA(lv_resp_lower) = to_lower( iv_response ).
     DATA(lv_direction) = is_direction( iv_command ).
-
-    " Check if movement was blocked
     DATA(lv_blocked) = xsdbool(
-      lv_resp_lower CS 'can''t go' OR
-      lv_resp_lower CS 'cannot go' OR
-      lv_resp_lower CS 'you can''t' OR
-      lv_resp_lower CS 'no exit' OR
-      lv_resp_lower CS 'there is no' OR
-      lv_resp_lower CS 'wall' OR
-      lv_resp_lower CS 'closed'
+      lv_resp_lower CS 'can''t go' OR lv_resp_lower CS 'cannot go' OR
+      lv_resp_lower CS 'no exit' OR lv_resp_lower CS 'wall' OR lv_resp_lower CS 'closed'
     ).
+    DATA(lv_new_loc) = parse_location( iv_response ).
 
-    " Parse new location
-    DATA(lv_new_location) = parse_location( iv_response ).
-
-    " If we moved successfully
-    IF lv_direction IS NOT INITIAL AND lv_blocked = abap_false AND lv_new_location IS NOT INITIAL.
-      " Add connection from previous location
+    IF lv_direction IS NOT INITIAL AND lv_blocked = abap_false AND lv_new_loc IS NOT INITIAL.
       IF mv_current_location IS NOT INITIAL.
         READ TABLE mt_locations WITH KEY name = mv_current_location REFERENCE INTO DATA(lr_from).
-        IF sy-subrc = 0.
-          IF NOT line_exists( lr_from->connections[ direction = lv_direction ] ).
-            APPEND VALUE #( direction = lv_direction destination = lv_new_location ) TO lr_from->connections.
-          ENDIF.
+        IF sy-subrc = 0 AND NOT line_exists( lr_from->connections[ direction = lv_direction ] ).
+          APPEND VALUE #( direction = lv_direction destination = lv_new_loc ) TO lr_from->connections.
         ENDIF.
       ENDIF.
-
-      " Update current location
-      mv_current_location = lv_new_location.
-
-      " Add or update location
-      READ TABLE mt_locations WITH KEY name = lv_new_location REFERENCE INTO DATA(lr_loc).
+      mv_current_location = lv_new_loc.
+      READ TABLE mt_locations WITH KEY name = lv_new_loc REFERENCE INTO DATA(lr_loc).
       IF sy-subrc = 0.
         lr_loc->visit_count = lr_loc->visit_count + 1.
       ELSE.
-        APPEND VALUE ts_location(
-          name        = lv_new_location
-          description = iv_response
-          visit_count = 1
-          first_visit = mv_move_count
-        ) TO mt_locations.
+        APPEND VALUE ts_location( name = lv_new_loc description = iv_response visit_count = 1 first_visit = mv_move_count ) TO mt_locations.
       ENDIF.
-
-    ELSEIF lv_new_location IS NOT INITIAL AND lv_new_location <> mv_current_location.
-      " Location changed without explicit direction (teleport, etc.)
-      mv_current_location = lv_new_location.
-      READ TABLE mt_locations WITH KEY name = lv_new_location REFERENCE INTO lr_loc.
+    ELSEIF lv_new_loc IS NOT INITIAL AND lv_new_loc <> mv_current_location.
+      mv_current_location = lv_new_loc.
+      READ TABLE mt_locations WITH KEY name = lv_new_loc REFERENCE INTO lr_loc.
       IF sy-subrc = 0.
         lr_loc->visit_count = lr_loc->visit_count + 1.
       ELSE.
-        APPEND VALUE ts_location(
-          name        = lv_new_location
-          description = iv_response
-          visit_count = 1
-          first_visit = mv_move_count
-        ) TO mt_locations.
+        APPEND VALUE ts_location( name = lv_new_loc description = iv_response visit_count = 1 first_visit = mv_move_count ) TO mt_locations.
       ENDIF.
-    ENDIF.
-
-    " Track items taken
-    DATA(lv_cmd_lower) = to_lower( iv_command ).
-    IF ( lv_cmd_lower CS 'take' OR lv_cmd_lower CS 'get' ) AND
-       ( lv_resp_lower CS 'taken' OR lv_resp_lower CS 'ok' ).
-      " Item was taken - could track inventory here
     ENDIF.
   ENDMETHOD.
 
@@ -432,90 +519,66 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
 
   METHOD get_map_text.
     DATA(lv_nl) = cl_abap_char_utilities=>newline.
-
-    rv_ = |=== EXPLORED LOCATIONS ({ lines( mt_locations ) }) ===| && lv_nl && lv_nl.
+    rv_ = |=== LOCATIONS ({ lines( mt_locations ) }) ===| && lv_nl.
+    IF mv_model_name IS NOT INITIAL. rv_ = rv_ && |Model: { mv_model_name }| && lv_nl. ENDIF.
+    rv_ = rv_ && lv_nl.
 
     LOOP AT mt_locations INTO DATA(ls_loc).
       rv_ = rv_ && |[{ ls_loc-name }]|.
-      IF ls_loc-name = mv_current_location.
-        rv_ = rv_ && | <- YOU ARE HERE|.
-      ENDIF.
-      rv_ = rv_ && lv_nl.
-
-      rv_ = rv_ && |  Visits: { ls_loc-visit_count }|.
-      IF ls_loc-first_visit > 0.
-        rv_ = rv_ && | (first: move { ls_loc-first_visit })|.
-      ENDIF.
-      rv_ = rv_ && lv_nl.
-
+      IF ls_loc-name = mv_current_location. rv_ = rv_ && ` <- HERE`. ENDIF.
+      rv_ = rv_ && lv_nl && |  Visits: { ls_loc-visit_count }| && lv_nl.
       IF ls_loc-connections IS NOT INITIAL.
         rv_ = rv_ && '  Exits: '.
         LOOP AT ls_loc-connections INTO DATA(ls_conn).
           IF sy-tabix > 1. rv_ = rv_ && ', '. ENDIF.
-          rv_ = rv_ && |{ ls_conn-direction } -> { ls_conn-destination }|.
+          rv_ = rv_ && |{ ls_conn-direction }->{ ls_conn-destination }|.
         ENDLOOP.
         rv_ = rv_ && lv_nl.
       ENDIF.
-
       rv_ = rv_ && lv_nl.
     ENDLOOP.
+
+    DATA(lv_trace) = get_visit_trace( ).
+    IF lv_trace IS NOT INITIAL. rv_ = rv_ && |=== PATH ===| && lv_nl && lv_trace && lv_nl. ENDIF.
   ENDMETHOD.
 
   METHOD export_markdown.
     DATA(lv_nl) = cl_abap_char_utilities=>newline.
-
-    " Header
-    rv_ = |# Game Session Transcript| && lv_nl && lv_nl.
-    rv_ = rv_ && |**Moves:** { mv_move_count }| && lv_nl.
-    rv_ = rv_ && |**Locations Discovered:** { lines( mt_locations ) }| && lv_nl.
-    IF mv_current_location IS NOT INITIAL.
-      rv_ = rv_ && |**Final Location:** { mv_current_location }| && lv_nl.
-    ENDIF.
-    rv_ = rv_ && lv_nl.
-
-    " Map
-    rv_ = rv_ && |## Map| && lv_nl && lv_nl.
-    rv_ = rv_ && |```| && lv_nl.
-    rv_ = rv_ && get_map_text( ).
-    rv_ = rv_ && |```| && lv_nl && lv_nl.
-
-    " Transcript
+    rv_ = |# Game Session| && lv_nl && lv_nl.
+    IF mv_model_name IS NOT INITIAL. rv_ = rv_ && |**Model:** { mv_model_name }| && lv_nl. ENDIF.
+    rv_ = rv_ && |**Moves:** { mv_move_count }| && lv_nl && lv_nl.
+    rv_ = rv_ && |## Status| && lv_nl && |```| && lv_nl && get_structured_summary( ) && |```| && lv_nl && lv_nl.
+    rv_ = rv_ && |## Map| && lv_nl && |```| && lv_nl && get_map_text( ) && |```| && lv_nl && lv_nl.
     rv_ = rv_ && |## Transcript| && lv_nl && lv_nl.
-
-    IF mv_intro IS NOT INITIAL.
-      rv_ = rv_ && |### Game Start| && lv_nl && lv_nl.
-      rv_ = rv_ && |```| && lv_nl && mv_intro && lv_nl && |```| && lv_nl && lv_nl.
-    ENDIF.
-
-    LOOP AT mt_transcript INTO DATA(ls_entry).
-      rv_ = rv_ && |### Move { ls_entry-move }|.
-      IF ls_entry-location IS NOT INITIAL.
-        rv_ = rv_ && | ({ ls_entry-location })|.
-      ENDIF.
-      rv_ = rv_ && lv_nl && lv_nl.
-
-      rv_ = rv_ && |**>** `{ ls_entry-command }`| && lv_nl && lv_nl.
-      rv_ = rv_ && |```| && lv_nl && ls_entry-response && lv_nl && |```| && lv_nl && lv_nl.
+    IF mv_intro IS NOT INITIAL. rv_ = rv_ && |### Start| && lv_nl && |```| && lv_nl && mv_intro && |```| && lv_nl && lv_nl. ENDIF.
+    LOOP AT mt_transcript INTO DATA(ls).
+      rv_ = rv_ && |### Move { ls-move }| && lv_nl && |> { ls-command }| && lv_nl && |```| && lv_nl && ls-response && |```| && lv_nl && lv_nl.
     ENDLOOP.
   ENDMETHOD.
 
   METHOD export_json.
     DATA: BEGIN OF ls_export,
-            move_count       TYPE i,
-            locations_count  TYPE i,
-            current_location TYPE string,
-            intro            TYPE string,
-            transcript       TYPE tt_transcript,
-            locations        TYPE tt_locations,
+            model_name   TYPE string,
+            move_count   TYPE i,
+            location     TYPE string,
+            visit_trace  TYPE string,
+            inventory    TYPE tt_inventory,
+            obstacles    TYPE tt_obstacles,
+            achievements TYPE string_table,
+            transcript   TYPE tt_transcript,
+            locations    TYPE tt_locations,
+            map_edges    TYPE tt_map_edges,
           END OF ls_export.
-
+    ls_export-model_name = mv_model_name.
     ls_export-move_count = mv_move_count.
-    ls_export-locations_count = lines( mt_locations ).
-    ls_export-current_location = mv_current_location.
-    ls_export-intro = mv_intro.
+    ls_export-location = mv_current_location.
+    ls_export-visit_trace = get_visit_trace( ).
+    ls_export-inventory = mt_inventory.
+    ls_export-obstacles = mt_obstacles.
+    ls_export-achievements = mt_achievements.
     ls_export-transcript = mt_transcript.
     ls_export-locations = mt_locations.
-
+    ls_export-map_edges = get_map_edges( ).
     rv_ = /ui2/cl_json=>serialize( data = ls_export pretty_name = /ui2/cl_json=>pretty_mode-low_case ).
   ENDMETHOD.
 
@@ -525,9 +588,8 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
 
   METHOD get_transcript_text.
     DATA(lv_nl) = cl_abap_char_utilities=>newline.
-    LOOP AT mt_transcript INTO DATA(ls_entry).
-      rv_ = rv_ && |> { ls_entry-command }| && lv_nl.
-      rv_ = rv_ && ls_entry-response && lv_nl && lv_nl.
+    LOOP AT mt_transcript INTO DATA(ls).
+      rv_ = rv_ && |> { ls-command }| && lv_nl && ls-response && lv_nl && lv_nl.
     ENDLOOP.
   ENDMETHOD.
 
@@ -539,144 +601,65 @@ CLASS zcl_llm_00_agent_t_game IMPLEMENTATION.
     rv_ = mv_intro.
   ENDMETHOD.
 
-  METHOD get_compressed_summary.
-    rv_ = mv_compressed_summary.
-  ENDMETHOD.
-
-  METHOD compress_history.
-    DATA(lv_nl) = cl_abap_char_utilities=>newline.
-    DATA(lv_total) = lines( mt_transcript ).
-
-    IF lv_total <= iv_keep_recent.
-      RETURN.
-    ENDIF.
-
-    DATA(lv_compress_until) = lv_total - iv_keep_recent.
-    DATA lv_summary TYPE string.
-    DATA lt_locations TYPE string_table.
-    DATA lt_actions TYPE string_table.
-
-    LOOP AT mt_transcript INTO DATA(ls_entry) TO lv_compress_until.
-      " Track locations visited
-      IF ls_entry-location IS NOT INITIAL.
-        IF NOT line_exists( lt_locations[ table_line = ls_entry-location ] ).
-          APPEND ls_entry-location TO lt_locations.
-        ENDIF.
-      ENDIF.
-
-      DATA(lv_resp_lower) = to_lower( ls_entry-response ).
-      DATA(lv_cmd_lower) = to_lower( ls_entry-command ).
-
-      " Track items taken
-      IF lv_cmd_lower CS 'take' OR lv_cmd_lower CS 'get'.
-        IF lv_resp_lower CS 'taken' OR lv_resp_lower CS 'ok'.
-          APPEND |Took: { ls_entry-command }| TO lt_actions.
-        ENDIF.
-      ENDIF.
-
-      " Track significant actions
-      IF lv_cmd_lower CS 'open' AND ( lv_resp_lower CS 'open' OR lv_resp_lower CS 'reveal' ).
-        APPEND |Opened something (move { ls_entry-move })| TO lt_actions.
-      ENDIF.
-    ENDLOOP.
-
-    " Build summary
-    IF lt_locations IS NOT INITIAL.
-      lv_summary = 'Visited: '.
-      LOOP AT lt_locations INTO DATA(lv_loc2).
-        IF sy-tabix > 1. lv_summary = lv_summary && ', '. ENDIF.
-        lv_summary = lv_summary && lv_loc2.
-      ENDLOOP.
-    ENDIF.
-    IF lt_actions IS NOT INITIAL.
-      IF lv_summary IS NOT INITIAL.
-        lv_summary = lv_summary && lv_nl.
-      ENDIF.
-      lv_summary = lv_summary && 'Actions: '.
-      LOOP AT lt_actions INTO DATA(lv_act).
-        IF sy-tabix > 1. lv_summary = lv_summary && '; '. ENDIF.
-        lv_summary = lv_summary && lv_act.
-      ENDLOOP.
-    ENDIF.
-
-    IF lv_summary IS INITIAL.
-      lv_summary = |Explored for { lv_compress_until } moves.|.
-    ENDIF.
-
-    mv_compressed_summary = lv_summary.
-    DELETE mt_transcript TO lv_compress_until.
-  ENDMETHOD.
-
   METHOD get_context_for_prompt.
     DATA(lv_nl) = cl_abap_char_utilities=>newline.
     DATA(lv_total) = lines( mt_transcript ).
 
-    " Start with intro
-    IF mv_intro IS NOT INITIAL.
-      rv_ = |=== GAME START ===| && lv_nl && mv_intro && lv_nl && lv_nl.
-    ENDIF.
-
-    " Add compressed summary
-    IF mv_compressed_summary IS NOT INITIAL.
-      rv_ = rv_ && |=== EARLIER (compressed) ===| && lv_nl.
-      rv_ = rv_ && mv_compressed_summary && lv_nl && lv_nl.
-    ENDIF.
-
-    " Determine recent vs old
-    DATA(lv_recent_start) = 1.
-    IF lv_total > iv_recent_moves AND iv_recent_moves > 0.
-      lv_recent_start = lv_total - iv_recent_moves + 1.
-
-      DATA(lv_old_count) = lv_recent_start - 1.
-      IF lv_old_count > 0 AND mv_compressed_summary IS INITIAL.
-        rv_ = rv_ && |=== EARLIER ({ lv_old_count } moves) ===| && lv_nl.
-        LOOP AT mt_transcript INTO DATA(ls_old) TO lv_old_count.
-          rv_ = rv_ && |{ ls_old-move }. { ls_old-command }| && lv_nl.
-        ENDLOOP.
-        rv_ = rv_ && lv_nl.
-      ENDIF.
-    ENDIF.
-
-    " Show recent moves in detail
+    " Recent moves (never truncated)
+    DATA(lv_recent_start) = COND i( WHEN lv_total > iv_recent_moves AND iv_recent_moves > 0
+                                    THEN lv_total - iv_recent_moves + 1 ELSE 1 ).
+    DATA lv_recent TYPE string.
     IF lv_total > 0.
-      rv_ = rv_ && |=== RECENT MOVES ===| && lv_nl.
-      LOOP AT mt_transcript INTO DATA(ls_entry) FROM lv_recent_start.
-        rv_ = rv_ && |--- Move { ls_entry-move } ---| && lv_nl.
-        rv_ = rv_ && |> { ls_entry-command }| && lv_nl.
-        rv_ = rv_ && ls_entry-response && lv_nl && lv_nl.
+      lv_recent = |=== RECENT MOVES ===| && lv_nl.
+      LOOP AT mt_transcript INTO DATA(ls) FROM lv_recent_start.
+        lv_recent = lv_recent && |--- Move { ls-move } ---| && lv_nl && |> { ls-command }| && lv_nl && ls-response && lv_nl && lv_nl.
       ENDLOOP.
     ENDIF.
 
-    " Apply max_chars limit
-    IF iv_max_chars > 0 AND strlen( rv_ ) > iv_max_chars.
-      rv_ = rv_+0(iv_max_chars) && lv_nl && |[...truncated...]|.
+    " Header with structured summary
+    DATA(lv_header) = |=== GAME STATUS ===| && lv_nl && get_structured_summary( ) && lv_nl.
+    IF mv_intro IS NOT INITIAL. lv_header = lv_header && |=== START ===| && lv_nl && mv_intro && lv_nl && lv_nl. ENDIF.
+    IF mv_compressed_summary IS NOT INITIAL. lv_header = lv_header && mv_compressed_summary && lv_nl. ENDIF.
+
+    " Earlier moves
+    DATA lv_earlier TYPE string.
+    DATA(lv_old_count) = lv_recent_start - 1.
+    IF lv_old_count > 0 AND mv_compressed_summary IS INITIAL.
+      lv_earlier = |=== EARLIER ({ lv_old_count }) ===| && lv_nl.
+      LOOP AT mt_transcript INTO DATA(ls_old) TO lv_old_count.
+        lv_earlier = lv_earlier && |{ ls_old-move }. { ls_old-command }| && lv_nl.
+      ENDLOOP.
     ENDIF.
+
+    " Truncate earlier if needed
+    IF iv_max_chars > 0.
+      DATA(lv_used) = strlen( lv_header ) + strlen( lv_recent ).
+      DATA(lv_avail) = iv_max_chars - lv_used - 50.
+      IF lv_avail > 0 AND strlen( lv_earlier ) > lv_avail.
+        DATA(lv_skip) = strlen( lv_earlier ) - lv_avail.
+        lv_earlier = |[...{ lv_skip } chars skipped...]| && lv_nl && lv_earlier+lv_skip.
+      ELSEIF lv_avail <= 0.
+        lv_earlier = |[{ lv_old_count } earlier moves omitted]| && lv_nl.
+      ENDIF.
+    ENDIF.
+
+    rv_ = lv_header && lv_earlier && lv_recent.
   ENDMETHOD.
 
   METHOD strip_prompt.
     DATA lt_lines TYPE string_table.
-
-    IF cv_output IS INITIAL.
-      RETURN.
-    ENDIF.
-
+    IF cv_output IS INITIAL. RETURN. ENDIF.
     SPLIT cv_output AT cl_abap_char_utilities=>newline INTO TABLE lt_lines.
-
     WHILE lines( lt_lines ) > 0.
-      DATA(lv_last_idx) = lines( lt_lines ).
-      DATA(lv_last) = lt_lines[ lv_last_idx ].
-      IF lv_last = '>' OR lv_last IS INITIAL.
-        DELETE lt_lines INDEX lv_last_idx.
-      ELSE.
-        EXIT.
+      DATA(lv_idx) = lines( lt_lines ).
+      IF lt_lines[ lv_idx ] = '>' OR lt_lines[ lv_idx ] IS INITIAL.
+        DELETE lt_lines INDEX lv_idx.
+      ELSE. EXIT.
       ENDIF.
     ENDWHILE.
-
     CLEAR cv_output.
     LOOP AT lt_lines INTO DATA(lv_line).
-      IF sy-tabix > 1.
-        cv_output = cv_output && cl_abap_char_utilities=>newline.
-      ENDIF.
+      IF sy-tabix > 1. cv_output = cv_output && cl_abap_char_utilities=>newline. ENDIF.
       cv_output = cv_output && lv_line.
     ENDLOOP.
   ENDMETHOD.
