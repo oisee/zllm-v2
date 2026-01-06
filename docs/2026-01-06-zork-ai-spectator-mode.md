@@ -36,7 +36,8 @@ DATA(ls_result) = lo_executor->run(
 #### Features
 
 - **Mode switching**: Play (human) or Watch (AI spectator)
-- **Step control**: Single step, ×5, ×10 buttons
+- **Step control**: Single step, Run (continuous), Stop buttons
+- **Speed control**: Adjustable delay slider (0-2000ms) for auto-play
 - **Timing display**: "Turn N │ Xs │ command" format
 - **Env file parameter**: URL `?env=CUSTOM.ENV` for LLM config
 - **AI starts paused**: Click Step to begin watching
@@ -71,6 +72,31 @@ CONSTANTS c_session_expiry_minutes TYPE i VALUE 30.
 - **On disconnect**: Session unregistered immediately
 - **On count**: Expired sessions (>30 min) auto-cleaned
 - **Handles**: Browser crashes, network drops, page refreshes without proper close
+
+#### Client-Driven Stepping
+
+Auto-play uses client-driven stepping to avoid APC timeout issues:
+
+```
+┌─────────────┐     step(1)      ┌─────────────┐
+│   Client    │ ───────────────> │   Server    │
+│  (Browser)  │                  │ (APC/ABAP)  │
+│             │ <─────────────── │             │
+│  wait for   │   turn result    │  run 1 AI   │
+│  response   │                  │    turn     │
+│             │                  │             │
+│  setTimeout │                  │             │
+│  (stepDelay)│                  │             │
+│      │      │                  │             │
+│      ▼      │     step(1)      │             │
+│   repeat    │ ───────────────> │             │
+└─────────────┘                  └─────────────┘
+```
+
+- Each step is a single request/response cycle
+- No server-side loops - avoids ICM/APC timeouts
+- Speed slider controls delay between steps (0-2000ms)
+- Can run indefinitely without disconnection
 
 ### ZCL_ORK_02_HTTP (HTML Handler)
 
