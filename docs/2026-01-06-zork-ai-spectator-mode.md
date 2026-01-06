@@ -37,7 +37,7 @@ DATA(ls_result) = lo_executor->run(
 
 - **Mode switching**: Play (human) or Watch (AI spectator)
 - **Step control**: Single step, Run (continuous), Stop buttons
-- **Speed control**: Adjustable delay slider (0-2000ms) for auto-play
+- **Timeout control**: Adjustable timeout slider (10-120s) for auto-play
 - **Timing display**: "Turn N │ Xs │ command" format
 - **Env file parameter**: URL `?env=CUSTOM.ENV` for LLM config
 - **AI starts paused**: Click Step to begin watching
@@ -80,23 +80,42 @@ Auto-play uses client-driven stepping to avoid APC timeout issues:
 ```
 ┌─────────────┐     step(1)      ┌─────────────┐
 │   Client    │ ───────────────> │   Server    │
-│  (Browser)  │                  │ (APC/ABAP)  │
-│             │ <─────────────── │             │
-│  wait for   │   turn result    │  run 1 AI   │
-│  response   │                  │    turn     │
+│  (Browser)  │   + set timeout  │ (APC/ABAP)  │
 │             │                  │             │
-│  setTimeout │                  │             │
-│  (stepDelay)│                  │             │
-│      │      │                  │             │
-│      ▼      │     step(1)      │             │
-│   repeat    │ ───────────────> │             │
+│  waiting... │                  │  run 1 AI   │
+│             │                  │    turn     │
+│             │ <─────────────── │             │
+│  response!  │   turn result    │             │
+│  clear tmout│                  │             │
+│      │      │     step(1)      │             │
+│      └──────│─────────────────>│  (repeat)   │
+│             │                  │             │
+│  [TIMEOUT]  │                  │             │
+│  -> doStop()│  (if no response)│             │
 └─────────────┘                  └─────────────┘
 ```
 
 - Each step is a single request/response cycle
 - No server-side loops - avoids ICM/APC timeouts
-- Speed slider controls delay between steps (0-2000ms)
+- Timeout slider (10-120s) - if no response, stops auto-play
+- On response: immediately sends next step (no delay)
 - Can run indefinitely without disconnection
+
+#### Loop Detection
+
+Prevents AI from getting stuck repeating the same command:
+
+```abap
+" After 2 repeats of same command, return error
+IF mv_repeat_count > c_max_repeats.
+  rv_ = '[LOOP DETECTED] Try a DIFFERENT command...'.
+  RETURN.
+ENDIF.
+```
+
+- Tracks last command and repeat count
+- After 2 identical commands, forces AI to try something different
+- Resets when a new command is tried
 
 ### ZCL_ORK_02_HTTP (HTML Handler)
 
