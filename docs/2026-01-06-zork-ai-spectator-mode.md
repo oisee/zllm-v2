@@ -103,19 +103,23 @@ Auto-play uses client-driven stepping to avoid APC timeout issues:
 
 #### Loop Detection
 
-Prevents AI from getting stuck repeating the same command:
+Prevents AI from getting stuck on commands with empty responses:
 
 ```abap
-" After 2 repeats of same command, return error
-IF mv_repeat_count > c_max_repeats.
-  rv_ = '[LOOP DETECTED] Try a DIFFERENT command...'.
-  RETURN.
+" Check AFTER executing - only trigger if response is empty
+IF lv_output IS INITIAL OR strlen( lv_output ) < 5.
+  IF mv_repeat_count > c_max_repeats.
+    lv_output = '[NO RESPONSE] Try something different...'.
+  ENDIF.
+ELSE.
+  mv_repeat_count = 0.  " Valid response - reset
 ENDIF.
 ```
 
-- Tracks last command and repeat count
-- After 2 identical commands, forces AI to try something different
-- Resets when a new command is tried
+- Checks response AFTER command executes (not before)
+- Only triggers if response is empty/very short
+- Combat works: "attack troll" gives varied responses → no loop
+- Empty responses: "take axe" when held → triggers loop detection
 
 ### ZCL_ORK_02_HTTP (HTML Handler)
 
