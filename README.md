@@ -2,9 +2,17 @@
 
 ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 
-**Release v1.1.0** - 2026-01-05
+**Release v1.2.0** - 2026-01-09
 
-## What's New in v1.1.0
+## What's New in v1.2.0
+
+### A2A (Agent-to-Agent) Protocol
+- **SAP as A2A server**: External agents can call ZLLM via `/.well-known/agent.json`
+- **Azure Copilot Studio integration**: Add SAP as external A2A agent
+- **MCP bridge**: Use `a2a-mcp-server` to call A2A agents from Claude Code
+- **ABAP A2A client**: Call external agents from SAP (Azure, other A2A servers)
+
+### What's New in v1.1.0
 
 ### Structured Planning (Claude Code Best Practices)
 - **Plan-first workflow**: Agent creates investigation plan before starting
@@ -47,6 +55,7 @@ ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 - **Dictionary Tools**: Table structure, data queries, CDS view analysis
 - **Investigation Tools**: Messages, domains, BAdIs, pricing procedures
 - **Report Execution**: Run reports and capture ALV output
+- **A2A Protocol**: Agent-to-Agent interoperability (Azure Copilot Studio, external agents)
 - **Trace & Persistence**: Full conversation logging with BIN/file storage
 
 ## Package Structure
@@ -194,6 +203,73 @@ Session (2026-01-05-12-30-45-How_does_Vertex_tax_work)
 └── final answer
 ```
 
+## A2A (Agent-to-Agent) Protocol
+
+ZLLM-V2 implements Google's [A2A Protocol](https://github.com/a2aproject/a2a-python) for agent interoperability, enabling external AI agents (Azure Copilot Studio, other MCP clients) to call SAP as an autonomous agent.
+
+### SAP as A2A Server
+
+The endpoint `http://<host>:<port>/sap/bc/zllm_a2a?sap-client=<client>` exposes:
+
+```
+/.well-known/agent.json  → Agent card with capabilities
+/                        → A2A JSON-RPC endpoint
+```
+
+**Agent Card** describes:
+- Agent name, description, version
+- Supported skills (ABAP research, table queries, source code analysis)
+- Input/output schemas
+
+### Calling SAP from External Agents
+
+**From Azure Copilot Studio:**
+1. Go to Copilot Studio → Agents → Add an agent
+2. Select "Agent2Agent" as external agent type
+3. Enter SAP endpoint URL
+4. Configure Basic auth with SAP user/password
+5. Copilot auto-fetches agent card and creates tools
+
+**From MCP Clients (Claude Code):**
+
+Add to `.mcp.json`:
+```json
+{
+  "mcpServers": {
+    "a2a": {
+      "command": "uvx",
+      "args": ["a2a-mcp-server"]
+    }
+  }
+}
+```
+
+Available A2A tools:
+| Tool | Description |
+|------|-------------|
+| `register_agent` | Register an A2A agent by URL |
+| `list_agents` | List registered agents |
+| `send_message` | Send message to agent (returns task_id) |
+| `send_message_stream` | Stream response from agent |
+| `get_task_result` | Get result by task_id |
+| `cancel_task` | Cancel running task |
+
+**Note:** The `a2a-mcp-server` bridge doesn't support authentication yet. For authenticated SAP endpoints, use the `a4h-abap-adt` MCP server directly or configure a proxy.
+
+### Calling External Agents from SAP
+
+```abap
+DATA(lo_client) = zcl_llm_00_a2a_client=>new(
+  VALUE #(
+    base_url = 'https://mycopilot.azurewebsites.net/a2a'
+    " auth_type = 'bearer'
+    " token = 'xxx'
+  ) ).
+
+DATA(ls_card) = lo_client->get_agent_card( ).
+DATA(ls_task) = lo_client->create_task( 'Help me with HR policy' ).
+```
+
 ## Future Vision
 
 ### Hypervisor Architecture
@@ -241,6 +317,14 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 - [Buffer System](reports/2026-01-03-006-buffer-system.md)
 
 ## Changelog
+
+### v1.2.0 (2026-01-09)
+- **A2A Protocol**: Google Agent-to-Agent interoperability
+  - SAP A2A server endpoint at `/sap/bc/zllm_a2a`
+  - Agent card at `/.well-known/agent.json`
+  - Azure Copilot Studio integration
+  - ABAP A2A client class `ZCL_LLM_00_A2A_CLIENT`
+- MCP bridge configuration for `a2a-mcp-server`
 
 ### v1.1.0 (2026-01-05)
 - **Game Agent**: AI plays Z-Machine text adventures (Zork, etc.)
