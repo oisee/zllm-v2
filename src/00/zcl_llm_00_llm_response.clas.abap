@@ -104,6 +104,7 @@ CLASS ZCL_LLM_00_LLM_RESPONSE IMPLEMENTATION.
       IF is_apc_context( ) = abap_true.
         io_->close( ).
         zcx_s=>raise( |[RATE_LIMIT] LLM returned 429. Retry in a moment.| ).
+        RETURN.  " Must return - WAIT UP TO is forbidden in APC context
       ENDIF.
 
       DATA(lv_wait) = zcl_llm=>rand_int( 15 ) + zcl_llm=>rand_int( mv_retry_count * 7 ).

@@ -14,7 +14,7 @@ TABLES: tadir.
 *----------------------------------------------------------------------*
 SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE sc_t1.
   PARAMETERS: p_bin TYPE string LOWER CASE,
-              p_env TYPE string DEFAULT 'DEFAULT.env' LOWER CASE.
+              p_env TYPE string DEFAULT 'DEFAULT.ENV' LOWER CASE.
 SELECTION-SCREEN END OF BLOCK b1.
 
 SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE sc_t2.
@@ -128,3 +128,211 @@ START-OF-SELECTION.
       cl_demo_output=>write( lx_err->get_text( ) ).
       cl_demo_output=>display( ).
   ENDTRY.
+
+*----------------------------------------------------------------------*
+* Unit Tests - Step-by-step diagnosis of zcx_s failures
+*----------------------------------------------------------------------*
+
+"! Test Step 1: Environment file access
+CLASS ltcl_step1_env_file DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    METHODS test_env_file_readable FOR TESTING.
+    METHODS test_env_content_valid FOR TESTING.
+ENDCLASS.
+
+CLASS ltcl_step1_env_file IMPLEMENTATION.
+  METHOD test_env_file_readable.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        cl_abap_unit_assert=>assert_bound(
+          act = lo_file
+          msg = |DEFAULT.env file should be readable from { lv_bin }|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s reading .env: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD test_env_content_valid.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lv_content) = lo_file->get_string( ).
+        cl_abap_unit_assert=>assert_not_initial(
+          act = lv_content
+          msg = |.env file should have content|
+        ).
+        " Check for required keys
+        cl_abap_unit_assert=>assert_true(
+          act = xsdbool( lv_content CS 'MODEL=' OR lv_content CS 'API_KEY=' )
+          msg = |.env should contain MODEL= or API_KEY=|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s getting .env content: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.
+
+"! Test Step 2: LLM creation from file
+CLASS ltcl_step2_llm_creation DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    METHODS test_llm_from_file FOR TESTING.
+    METHODS test_llm_config_valid FOR TESTING.
+ENDCLASS.
+
+CLASS ltcl_step2_llm_creation IMPLEMENTATION.
+  METHOD test_llm_from_file.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lo_llm) = zcl_llm_00_llm_lazy=>new_from_file( lo_file ).
+        cl_abap_unit_assert=>assert_bound(
+          act = lo_llm
+          msg = |LLM should be created from .env file|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s creating LLM: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD test_llm_config_valid.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lo_llm) = zcl_llm_00_llm_lazy=>new_from_file( lo_file ).
+        DATA(ls_config) = lo_llm->get_config( ).
+        cl_abap_unit_assert=>assert_not_initial(
+          act = ls_config-model_name
+          msg = |LLM config should have model_name|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s getting config: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.
+
+"! Test Step 3: Research agent creation
+CLASS ltcl_step3_agent DEFINITION FINAL FOR TESTING
+  DURATION SHORT RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    METHODS test_agent_creation FOR TESTING.
+    METHODS test_agent_with_trace FOR TESTING.
+ENDCLASS.
+
+CLASS ltcl_step3_agent IMPLEMENTATION.
+  METHOD test_agent_creation.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lo_llm) = zcl_llm_00_llm_lazy=>new_from_file( lo_file ).
+
+        DATA(lt_packages) = VALUE string_table( ( |$ZLLM_00| ) ).
+        DATA(lo_agent) = zcl_llm_00_research_agent=>new(
+          io_llm      = lo_llm
+          it_packages = lt_packages
+        ).
+
+        cl_abap_unit_assert=>assert_bound(
+          act = lo_agent
+          msg = |Research agent should be created|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s creating agent: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD test_agent_with_trace.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lo_llm) = zcl_llm_00_llm_lazy=>new_from_file( lo_file ).
+        DATA(lo_trace) = zcl_llm_00_trace=>new(
+          iv_level   = 2
+          iv_console = abap_false
+        ).
+
+        DATA(lt_packages) = VALUE string_table( ( |$ZLLM_00| ) ).
+        DATA(lo_agent) = zcl_llm_00_research_agent=>new(
+          io_llm      = lo_llm
+          io_trace    = lo_trace
+          it_packages = lt_packages
+        ).
+
+        cl_abap_unit_assert=>assert_bound(
+          act = lo_agent
+          msg = |Research agent should be created with trace|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s creating agent with trace: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.
+
+"! Test Step 4: Actual investigation (makes LLM calls)
+CLASS ltcl_step4_investigation DEFINITION FINAL FOR TESTING
+  DURATION LONG RISK LEVEL HARMLESS.
+
+  PRIVATE SECTION.
+    METHODS test_simple_investigation FOR TESTING.
+ENDCLASS.
+
+CLASS ltcl_step4_investigation IMPLEMENTATION.
+  METHOD test_simple_investigation.
+    TRY.
+        DATA(lv_bin) = |$ZRAY_{ sy-uname }|.
+        DATA(lo_file) = zcl_llm_00_file_bin=>new(
+          iv_bin  = lv_bin
+          iv_name = 'DEFAULT.ENV'
+        ).
+        DATA(lo_llm) = zcl_llm_00_llm_lazy=>new_from_file( lo_file ).
+        DATA(lo_trace) = zcl_llm_00_trace=>new(
+          iv_level   = 2
+          iv_console = abap_false
+        ).
+
+        DATA(lt_packages) = VALUE string_table( ( |$ZLLM_00| ) ).
+        DATA(lo_agent) = zcl_llm_00_research_agent=>new(
+          io_llm      = lo_llm
+          io_trace    = lo_trace
+          it_packages = lt_packages
+        ).
+
+        " Simple question with limited iterations
+        DATA(ls_result) = lo_agent->investigate(
+          iv_question       = 'List 3 classes in the package'
+          iv_max_iterations = 3
+        ).
+
+        cl_abap_unit_assert=>assert_not_initial(
+          act = ls_result-answer
+          msg = |Investigation should return an answer|
+        ).
+      CATCH zcx_s INTO DATA(lx_err).
+        cl_abap_unit_assert=>fail( |zcx_s during investigation: { lx_err->get_text( ) }| ).
+    ENDTRY.
+  ENDMETHOD.
+ENDCLASS.

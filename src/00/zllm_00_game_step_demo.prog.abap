@@ -10,7 +10,7 @@ REPORT zllm_00_game_step_demo.
 *----------------------------------------------------------------------*
 SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-001.
   PARAMETERS: p_bin  TYPE string LOWER CASE,
-              p_env  TYPE string DEFAULT 'DEFAULT.env' LOWER CASE.
+              p_env  TYPE string DEFAULT 'DEFAULT.ENV' LOWER CASE.
 SELECTION-SCREEN END OF BLOCK b1.
 
 SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE TEXT-002.

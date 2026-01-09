@@ -138,7 +138,9 @@ CLASS zcl_llm_00_tool_registry IMPLEMENTATION.
       CLEAR: lt_props, lt_req.
 
       LOOP AT ls_def-parameters INTO DATA(ls_param).
-        APPEND `"` && ls_param-name && `":{"type":"` && ls_param-type && `","description":"` && ls_param-description && `"}` TO lt_props.
+        " Escape description properly for JSON
+        DATA(lv_param_desc) = zcl_llm_00_json=>to_json( ls_param-description ).
+        APPEND `"` && ls_param-name && `":{"type":"` && ls_param-type && `","description":` && lv_param_desc && `}` TO lt_props.
         IF ls_param-required = abap_true.
           APPEND `"` && ls_param-name && `"` TO lt_req.
         ENDIF.
@@ -147,8 +149,10 @@ CLASS zcl_llm_00_tool_registry IMPLEMENTATION.
       DATA(lv_props) = concat_lines_of( table = lt_props sep = `,` ).
       DATA(lv_req)   = concat_lines_of( table = lt_req sep = `,` ).
 
-      DATA(lv_tool) = `{"name":"` && ls_def-name && `","description":"` && ls_def-description &&
-                      `","input_schema":{"type":"object","properties":{` && lv_props && `},"required":[` && lv_req && `]}}`.
+      " Escape tool description properly for JSON
+      DATA(lv_tool_desc) = zcl_llm_00_json=>to_json( ls_def-description ).
+      DATA(lv_tool) = `{"name":"` && ls_def-name && `","description":` && lv_tool_desc &&
+                      `,"input_schema":{"type":"object","properties":{` && lv_props && `},"required":[` && lv_req && `]}}`.
       APPEND lv_tool TO lt_tools.
     ENDLOOP.
     rv_ = `[` && concat_lines_of( table = lt_tools sep = `,` ) && `]`.
@@ -163,7 +167,9 @@ CLASS zcl_llm_00_tool_registry IMPLEMENTATION.
       CLEAR: lt_props, lt_req.
 
       LOOP AT ls_def-parameters INTO DATA(ls_param).
-        APPEND `"` && ls_param-name && `":{"type":"` && ls_param-type && `","description":"` && ls_param-description && `"}` TO lt_props.
+        " Escape description properly for JSON
+        DATA(lv_param_desc) = zcl_llm_00_json=>to_json( ls_param-description ).
+        APPEND `"` && ls_param-name && `":{"type":"` && ls_param-type && `","description":` && lv_param_desc && `}` TO lt_props.
         IF ls_param-required = abap_true.
           APPEND `"` && ls_param-name && `"` TO lt_req.
         ENDIF.
@@ -172,8 +178,10 @@ CLASS zcl_llm_00_tool_registry IMPLEMENTATION.
       DATA(lv_props) = concat_lines_of( table = lt_props sep = `,` ).
       DATA(lv_req)   = concat_lines_of( table = lt_req sep = `,` ).
 
-      DATA(lv_tool) = `{"type":"function","function":{"name":"` && ls_def-name && `","description":"` && ls_def-description &&
-                      `","parameters":{"type":"object","properties":{` && lv_props && `},"required":[` && lv_req && `]}}}`.
+      " Escape tool description properly for JSON
+      DATA(lv_tool_desc) = zcl_llm_00_json=>to_json( ls_def-description ).
+      DATA(lv_tool) = `{"type":"function","function":{"name":"` && ls_def-name && `","description":` && lv_tool_desc &&
+                      `,"parameters":{"type":"object","properties":{` && lv_props && `},"required":[` && lv_req && `]}}}`.
       APPEND lv_tool TO lt_tools.
     ENDLOOP.
     rv_ = `[` && concat_lines_of( table = lt_tools sep = `,` ) && `]`.

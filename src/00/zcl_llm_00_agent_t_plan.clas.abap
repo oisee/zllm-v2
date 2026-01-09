@@ -37,11 +37,10 @@ CLASS zcl_llm_00_agent_t_plan IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD define_params.
-    " Define nested array structure for plan items
-    " items: [{content, activeForm, status}, ...]
+    " Define as string type - LLM passes JSON array as string
     add_param( iv_name = 'items'
-               iv_desc = 'Array of plan items. Each item: {content: string (imperative, e.g. "Search for classes"), activeForm: string (e.g. "Searching for classes"), status: pending|in_progress|completed|blocked}'
-               iv_type = 'array' ).
+               iv_desc = 'JSON array string: [{"content":"...","activeForm":"...","status":"pending|in_progress|completed"}]'
+               iv_type = 'string' ).
   ENDMETHOD.
 
   METHOD execute.

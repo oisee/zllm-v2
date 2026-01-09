@@ -22,7 +22,8 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     METHODS investigate
       IMPORTING iv_question       TYPE string
                 iv_max_iterations TYPE i DEFAULT 20
-      RETURNING VALUE(rs_)        TYPE ts_result.
+      RETURNING VALUE(rs_)        TYPE ts_result
+      RAISING   zcx_s.
 
     METHODS get_context
       RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_agent_ctx.
