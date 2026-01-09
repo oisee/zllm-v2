@@ -8,6 +8,8 @@ TABLES: sscrfields.
 
 * Function keys for selection screen
 SELECTION-SCREEN FUNCTION KEY 1.
+SELECTION-SCREEN FUNCTION KEY 2.
+SELECTION-SCREEN FUNCTION KEY 3.
 
 * Selection screen definition
 SELECTION-SCREEN BEGIN OF BLOCK b10 WITH FRAME TITLE TEXT-b10.
@@ -97,6 +99,8 @@ CLASS lcl_app IMPLEMENTATION.
     ).
 
     DATA(lt_toolbar) = VALUE ttb_button(
+      ( function = 'ZASK'      icon = icon_create       text = 'New Question' quickinfo = 'Start new investigation' )
+      ( function = 'ZSEP00'    butn_type = 3 )
       ( function = 'ZREFRESH'  icon = icon_refresh      text = 'Refresh'  quickinfo = 'Refresh list' )
       ( function = 'ZSEP01'    butn_type = 3 )
       ( function = 'ZVIEW'     icon = icon_display      text = 'View'     quickinfo = 'View session details' )
@@ -105,6 +109,8 @@ CLASS lcl_app IMPLEMENTATION.
       ( function = 'ZSEP02'    butn_type = 3 )
       ( function = 'ZCONTINUE' icon = icon_next_object  text = 'Continue' quickinfo = 'Continue paused session' )
       ( function = 'ZSEP03'    butn_type = 3 )
+      ( function = 'ZDOCS'     icon = icon_list         text = 'Documents' quickinfo = 'View documents for session' )
+      ( function = 'ZSEP04'    butn_type = 3 )
       ( function = 'ZDELETE'   icon = icon_delete       text = 'Delete'   quickinfo = 'Delete selected session' )
     ).
 
@@ -158,6 +164,39 @@ CLASS lcl_app IMPLEMENTATION.
 
     TRY.
         CASE e_ucomm.
+          WHEN 'ZASK'.
+            " Show popup question editor
+            DATA lt_ask TYPE TABLE OF char255.
+            CALL FUNCTION 'TERM_CONTROL_EDIT'
+              EXPORTING
+                titel          = 'Enter Your Investigation Question'
+                langu          = sy-langu
+              TABLES
+                textlines      = lt_ask
+              EXCEPTIONS
+                user_cancelled = 1
+                OTHERS         = 2.
+
+            IF sy-subrc = 0 AND lt_ask IS NOT INITIAL.
+              DATA lv_ask_q TYPE string.
+              LOOP AT lt_ask INTO DATA(lv_askline).
+                IF lv_ask_q IS INITIAL.
+                  lv_ask_q = lv_askline.
+                ELSE.
+                  lv_ask_q = lv_ask_q && cl_abap_char_utilities=>newline && lv_askline.
+                ENDIF.
+              ENDLOOP.
+
+              SUBMIT zllm_00_research_demo
+                WITH p_mode  = 'RUN'
+                WITH p_quest = lv_ask_q
+                AND RETURN.
+
+              " Refresh after return
+              mt_alv = get_data( ).
+              mo_alv->get_grid( )->refresh_table_display( ).
+            ENDIF.
+
           WHEN 'ZREFRESH'.
             mt_alv = get_data( ).
             mo_alv->get_grid( )->refresh_table_display( ).
@@ -204,6 +243,21 @@ CLASS lcl_app IMPLEMENTATION.
               RETURN.
             ENDIF.
             continue_session( lr_row->session_id ).
+
+          WHEN 'ZDOCS'.
+            IF lt_sel IS INITIAL.
+              " No selection - just go to doc browser
+              SUBMIT zllm_00_doc_browser VIA SELECTION-SCREEN AND RETURN.
+            ELSE.
+              lr_row = REF #( mt_alv[ lt_sel[ 1 ]-index ] OPTIONAL ).
+              IF lr_row IS BOUND.
+                " Go to doc browser with session filter
+                SUBMIT zllm_00_doc_browser
+                  WITH p_scope  = 'SESSION'
+                  WITH s_sessid = lr_row->session_id
+                  VIA SELECTION-SCREEN AND RETURN.
+              ENDIF.
+            ENDIF.
 
           WHEN 'ZDELETE'.
             IF lt_sel IS INITIAL.
@@ -292,6 +346,8 @@ ENDCLASS.
 *----------------------------------------------------------------------*
 INITIALIZATION.
   sscrfields-functxt_01 = '@15@New Investigation'.
+  sscrfields-functxt_02 = '@4D@Documents'.
+  sscrfields-functxt_03 = '@0V@Quick Ask'.
   go_log = zcl_blog=>new( object = 'ZCX_' auto_save = 'X' ).
   DATA(go_app) = lcl_app=>new( go_log ).
 
@@ -312,6 +368,75 @@ AT SELECTION-SCREEN.
       ENDIF.
 
     WHEN 'FC01'.
-      " Launch research demo for new investigation
-      SUBMIT zllm_00_research_demo VIA SELECTION-SCREEN AND RETURN.
+      " Show popup question editor before launching investigation
+      DATA lt_text TYPE TABLE OF char255.
+      DATA lv_title TYPE string VALUE 'Enter Your Investigation Question'.
+
+      " Show text editor popup
+      CALL FUNCTION 'TERM_CONTROL_EDIT'
+        EXPORTING
+          titel          = CONV sy-title( lv_title )
+          langu          = sy-langu
+        TABLES
+          textlines      = lt_text
+        EXCEPTIONS
+          user_cancelled = 1
+          OTHERS         = 2.
+
+      IF sy-subrc = 0 AND lt_text IS NOT INITIAL.
+        " Concatenate lines into single question string
+        DATA lv_question TYPE string.
+        LOOP AT lt_text INTO DATA(lv_line).
+          IF lv_question IS INITIAL.
+            lv_question = lv_line.
+          ELSE.
+            lv_question = lv_question && cl_abap_char_utilities=>newline && lv_line.
+          ENDIF.
+        ENDLOOP.
+
+        " Launch research demo with question
+        SUBMIT zllm_00_research_demo
+          WITH p_mode  = 'RUN'
+          WITH p_quest = lv_question
+          AND RETURN.
+      ELSEIF sy-subrc = 0.
+        " Empty question - just open selection screen
+        SUBMIT zllm_00_research_demo VIA SELECTION-SCREEN AND RETURN.
+      ENDIF.
+      " If cancelled (sy-subrc = 1), do nothing
+
+    WHEN 'FC02'.
+      " Navigate to document browser
+      SUBMIT zllm_00_doc_browser VIA SELECTION-SCREEN AND RETURN.
+
+    WHEN 'FC03'.
+      " Quick Ask - popup editor then run immediately
+      DATA lt_quick TYPE TABLE OF char255.
+
+      CALL FUNCTION 'TERM_CONTROL_EDIT'
+        EXPORTING
+          titel          = 'Quick Investigation Question'
+          langu          = sy-langu
+        TABLES
+          textlines      = lt_quick
+        EXCEPTIONS
+          user_cancelled = 1
+          OTHERS         = 2.
+
+      IF sy-subrc = 0 AND lt_quick IS NOT INITIAL.
+        DATA lv_quick_q TYPE string.
+        LOOP AT lt_quick INTO DATA(lv_qline).
+          IF lv_quick_q IS INITIAL.
+            lv_quick_q = lv_qline.
+          ELSE.
+            lv_quick_q = lv_quick_q && cl_abap_char_utilities=>newline && lv_qline.
+          ENDIF.
+        ENDLOOP.
+
+        " Run directly without selection screen
+        SUBMIT zllm_00_research_demo
+          WITH p_mode  = 'RUN'
+          WITH p_quest = lv_quick_q
+          AND RETURN.
+      ENDIF.
   ENDCASE.

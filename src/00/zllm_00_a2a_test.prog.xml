@@ -1,0 +1,130 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0">
+ <asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">
+  <asx:values>
+   <PROGDIR>
+    <NAME>ZLLM_00_A2A_TEST</NAME>
+    <DBAPL>S</DBAPL>
+    <SUBC>1</SUBC>
+    <FIXPT>X</FIXPT>
+    <LDBNAME>D$S</LDBNAME>
+    <UCCHECK>X</UCCHECK>
+   </PROGDIR>
+   <TPOOL>
+    <item>
+     <ID>S</ID>
+     <KEY>P_CANCEL</KEY>
+     <ENTRY>Cancel Task</ENTRY>
+     <LENGTH>19</LENGTH>
+     <SPLIT>P_CANCEL</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_CARD</KEY>
+     <ENTRY>Get Agent Card</ENTRY>
+     <LENGTH>22</LENGTH>
+     <SPLIT>P_CARD</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_CREATE</KEY>
+     <ENTRY>Create Task</ENTRY>
+     <LENGTH>19</LENGTH>
+     <SPLIT>P_CREATE</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_GET</KEY>
+     <ENTRY>Get Task Status</ENTRY>
+     <LENGTH>23</LENGTH>
+     <SPLIT>P_GET</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_LOCAL</KEY>
+     <ENTRY>Local Test (direct handler)</ENTRY>
+     <LENGTH>35</LENGTH>
+     <SPLIT>P_LOCAL</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_MSG</KEY>
+     <ENTRY>Message/Question</ENTRY>
+     <LENGTH>24</LENGTH>
+     <SPLIT>P_MSG</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_PASS</KEY>
+     <ENTRY>Password</ENTRY>
+     <LENGTH>16</LENGTH>
+     <SPLIT>P_PASS</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_REMOTE</KEY>
+     <ENTRY>Remote Test (HTTP client)</ENTRY>
+     <LENGTH>33</LENGTH>
+     <SPLIT>P_REMOTE</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_SEND</KEY>
+     <ENTRY>Send Message</ENTRY>
+     <LENGTH>20</LENGTH>
+     <SPLIT>P_SEND</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_TASKID</KEY>
+     <ENTRY>Task ID</ENTRY>
+     <LENGTH>15</LENGTH>
+     <SPLIT>P_TASKID</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_URL</KEY>
+     <ENTRY>A2A Endpoint URL</ENTRY>
+     <LENGTH>24</LENGTH>
+     <SPLIT>P_URL</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_USER</KEY>
+     <ENTRY>Username</ENTRY>
+     <LENGTH>16</LENGTH>
+     <SPLIT>P_USER</SPLIT>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>001</KEY>
+     <ENTRY>Test Mode</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>002</KEY>
+     <ENTRY>Remote Connection</ENTRY>
+     <LENGTH>17</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>003</KEY>
+     <ENTRY>Test Type</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
+    <item>
+     <ID>I</ID>
+     <KEY>004</KEY>
+     <ENTRY>Test Parameters</ENTRY>
+     <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>R</ID>
+     <ENTRY>A2A Protocol Test Report</ENTRY>
+     <LENGTH>24</LENGTH>
+    </item>
+   </TPOOL>
+  </asx:values>
+ </asx:abap>
+</abapGit>

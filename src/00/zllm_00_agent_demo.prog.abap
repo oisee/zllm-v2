@@ -37,6 +37,47 @@ INITIALIZATION.
   p_bin = |$ZRAY_{ sy-uname }|.
 
 *----------------------------------------------------------------------*
+* Value Request for Question (F4 popup editor)
+*----------------------------------------------------------------------*
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_quest.
+  DATA: lt_dynp TYPE TABLE OF dynpread,
+        ls_dynp TYPE dynpread,
+        lv_text TYPE string.
+
+  " Read current screen value
+  ls_dynp-fieldname = 'P_QUEST'.
+  APPEND ls_dynp TO lt_dynp.
+  CALL FUNCTION 'DYNP_VALUES_READ'
+    EXPORTING
+      dyname     = sy-repid
+      dynumb     = sy-dynnr
+    TABLES
+      dynpfields = lt_dynp
+    EXCEPTIONS
+      OTHERS     = 1.
+  IF sy-subrc = 0.
+    READ TABLE lt_dynp INTO ls_dynp INDEX 1.
+    lv_text = ls_dynp-fieldvalue.
+  ENDIF.
+
+  " Call text editor popup
+  CALL FUNCTION 'POPUP_GET_STRING_USER_SIZED'
+    EXPORTING
+      text      = lv_text
+      titel     = 'Investigation Question'
+      columns   = 100
+      rows      = 10
+    IMPORTING
+      answer    = lv_text
+    EXCEPTIONS
+      cancelled = 1
+      OTHERS    = 2.
+
+  IF sy-subrc = 0.
+    p_quest = lv_text.
+  ENDIF.
+
+*----------------------------------------------------------------------*
 * Main Processing
 *----------------------------------------------------------------------*
 START-OF-SELECTION.

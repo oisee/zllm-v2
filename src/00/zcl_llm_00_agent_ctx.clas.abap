@@ -14,6 +14,7 @@ CLASS zcl_llm_00_agent_ctx DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA mt_packages    TYPE string_table.
     DATA mt_findings    TYPE zif_llm_00_agent_ctx=>tt_findings.
     DATA mt_artifacts   TYPE zif_llm_00_agent_ctx=>tt_artifacts.
+    DATA mt_sources     TYPE zif_llm_00_agent_ctx=>tt_sources.
     DATA mt_observations TYPE zif_llm_00_agent_ctx=>tt_observations.
     DATA mv_iterations  TYPE i.
     DATA mv_tool_calls  TYPE i.
@@ -70,6 +71,18 @@ CLASS zcl_llm_00_agent_ctx IMPLEMENTATION.
 
   METHOD zif_llm_00_agent_ctx~clear_artifacts.
     CLEAR mt_artifacts.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_agent_ctx~add_source.
+    APPEND is_ TO mt_sources.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_agent_ctx~get_sources.
+    rt_ = mt_sources.
+  ENDMETHOD.
+
+  METHOD zif_llm_00_agent_ctx~clear_sources.
+    CLEAR mt_sources.
   ENDMETHOD.
 
   METHOD zif_llm_00_agent_ctx~set_packages.
@@ -169,7 +182,7 @@ CLASS zcl_llm_00_agent_ctx IMPLEMENTATION.
 
   METHOD zif_llm_00_agent_ctx~reset.
     CLEAR: mv_question, mv_plan, mt_findings, mt_artifacts,
-           mt_observations, mv_iterations, mv_tool_calls.
+           mt_sources, mt_observations, mv_iterations, mv_tool_calls.
   ENDMETHOD.
 
 ENDCLASS.

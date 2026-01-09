@@ -32,6 +32,18 @@ INTERFACE zif_llm_00_agent_ctx PUBLIC.
          END OF ts_observation,
          tt_observations TYPE STANDARD TABLE OF ts_observation WITH EMPTY KEY.
 
+  " Source - reference to an object consulted during investigation
+  TYPES: BEGIN OF ts_source,
+           id          TYPE sysuuid_c32,
+           timestamp   TYPE timestampl,
+           object_type TYPE string,      " CLAS|PROG|TABL|FUNC|CDS|etc
+           object_name TYPE string,      " ZCL_MY_CLASS
+           object_uri  TYPE string,      " /sap/bc/adt/oo/classes/zcl_my_class
+           description TYPE string,      " Why this source is relevant
+           relevance   TYPE string,      " key|supporting|background
+         END OF ts_source,
+         tt_sources TYPE STANDARD TABLE OF ts_source WITH KEY id.
+
   " --- Question & Plan ---
   METHODS get_question    RETURNING VALUE(rv_) TYPE string.
   METHODS set_question    IMPORTING iv_ TYPE string.
@@ -48,6 +60,11 @@ INTERFACE zif_llm_00_agent_ctx PUBLIC.
   METHODS get_artifacts   RETURNING VALUE(rt_) TYPE tt_artifacts.
   METHODS get_artifact    IMPORTING iv_name TYPE string RETURNING VALUE(rs_) TYPE ts_artifact.
   METHODS clear_artifacts.
+
+  " --- Sources (references) ---
+  METHODS add_source      IMPORTING is_ TYPE ts_source.
+  METHODS get_sources     RETURNING VALUE(rt_) TYPE tt_sources.
+  METHODS clear_sources.
 
   " --- Scope (package filter) ---
   METHODS set_packages    IMPORTING it_ TYPE string_table.

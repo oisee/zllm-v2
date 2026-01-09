@@ -248,12 +248,33 @@ CLASS zcl_llm_00_tool_custom IMPLEMENTATION.
     IF sy-subrc = 0.
       " Handle reference types (from JSON parser)
       DATA(lo_type) = cl_abap_typedescr=>describe_by_data( <fs_val> ).
+
       IF lo_type->type_kind = cl_abap_typedescr=>typekind_dref.
+        " Dereference and check inner type
         ASSIGN <fs_val>->* TO FIELD-SYMBOL(<fs_deref>).
         IF sy-subrc = 0.
-          rv_ = <fs_deref>.
+          DATA(lo_inner) = cl_abap_typedescr=>describe_by_data( <fs_deref> ).
+          IF lo_inner->type_kind = cl_abap_typedescr=>typekind_table.
+            " Table/array - serialize back to JSON
+            rv_ = zcl_llm_00_json=>to_json( <fs_deref> ).
+          ELSEIF lo_inner->type_kind = cl_abap_typedescr=>typekind_struct1 OR
+                 lo_inner->type_kind = cl_abap_typedescr=>typekind_struct2.
+            " Nested object - serialize to JSON
+            rv_ = zcl_llm_00_json=>to_json( <fs_deref> ).
+          ELSE.
+            " Scalar value
+            rv_ = <fs_deref>.
+          ENDIF.
         ENDIF.
+      ELSEIF lo_type->type_kind = cl_abap_typedescr=>typekind_table.
+        " Direct table - serialize to JSON
+        rv_ = zcl_llm_00_json=>to_json( <fs_val> ).
+      ELSEIF lo_type->type_kind = cl_abap_typedescr=>typekind_struct1 OR
+             lo_type->type_kind = cl_abap_typedescr=>typekind_struct2.
+        " Direct structure - serialize to JSON
+        rv_ = zcl_llm_00_json=>to_json( <fs_val> ).
       ELSE.
+        " Scalar value
         rv_ = <fs_val>.
       ENDIF.
     ENDIF.

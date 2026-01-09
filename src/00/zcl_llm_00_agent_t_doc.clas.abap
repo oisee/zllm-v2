@@ -29,7 +29,7 @@ CLASS zcl_llm_00_agent_t_doc IMPLEMENTATION.
   METHOD get_description.
     rv_ = 'Create a markdown document as investigation output. ' &&
           'Use for summaries, analysis reports, or documentation. ' &&
-          'If type=summary, collected findings will be appended automatically.'.
+          'If type=summary, collected findings and cited sources will be appended automatically.'.
   ENDMETHOD.
 
   METHOD define_params.
@@ -68,7 +68,7 @@ CLASS zcl_llm_00_agent_t_doc IMPLEMENTATION.
     lv_doc = lv_doc && |---\n\n|.
     lv_doc = lv_doc && lv_content.
 
-    " If summary type and context available, append findings
+    " If summary type and context available, append findings and sources
     IF lv_type = 'summary' AND mo_context IS BOUND.
       DATA(lt_findings) = mo_context->get_findings( ).
       IF lt_findings IS NOT INITIAL.
@@ -83,6 +83,32 @@ CLASS zcl_llm_00_agent_t_doc IMPLEMENTATION.
           ENDIF.
           lv_doc = lv_doc && |{ ls_finding-description }\n\n|.
         ENDLOOP.
+      ENDIF.
+
+      " Append sources (references)
+      DATA(lt_sources) = mo_context->get_sources( ).
+      IF lt_sources IS NOT INITIAL.
+        lv_doc = lv_doc && |\n\n---\n\n## Sources\n\n|.
+        lv_doc = lv_doc && |Objects consulted during this investigation:\n\n|.
+
+        LOOP AT lt_sources INTO DATA(ls_source).
+          lv_doc = lv_doc && '| ' && ls_source-object_type &&
+                   ' | `' && ls_source-object_name && '` | ' &&
+                   ls_source-relevance && ' | ' &&
+                   ls_source-description && ' |' && cl_abap_char_utilities=>newline.
+        ENDLOOP.
+
+        " Add table header at beginning
+        DATA lv_sources_table TYPE string.
+        lv_sources_table = '| Type | Object | Relevance | Description |' && cl_abap_char_utilities=>newline.
+        lv_sources_table = lv_sources_table && '|------|--------|-----------|-------------|' && cl_abap_char_utilities=>newline.
+
+        " Find position after "Objects consulted..." line and insert header
+        DATA(lv_pos) = find( val = lv_doc sub = 'Objects consulted during this investigation:' ).
+        IF lv_pos >= 0.
+          DATA(lv_insert_pos) = lv_pos + strlen( 'Objects consulted during this investigation:' ) + 2.
+          lv_doc = lv_doc(lv_insert_pos) && lv_sources_table && lv_doc+lv_insert_pos.
+        ENDIF.
       ENDIF.
     ENDIF.
 

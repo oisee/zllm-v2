@@ -54,6 +54,15 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
     DATA mo_tool_doc     TYPE REF TO zcl_llm_00_agent_t_doc.
     DATA mo_tool_plan    TYPE REF TO zcl_llm_00_agent_t_plan.
 
+    " Document management tools (session-aware)
+    DATA mo_tool_save_doc    TYPE REF TO zcl_llm_00_agent_t_save_doc.
+    DATA mo_tool_read_doc    TYPE REF TO zcl_llm_00_agent_t_read_doc.
+    DATA mo_tool_list_docs   TYPE REF TO zcl_llm_00_agent_t_list_docs.
+    DATA mo_tool_elevate_doc TYPE REF TO zcl_llm_00_agent_t_elevate_doc.
+
+    " Source citation tool (context-aware)
+    DATA mo_tool_cite        TYPE REF TO zcl_llm_00_agent_t_cite.
+
     METHODS constructor
       IMPORTING io_llm      TYPE REF TO zif_llm_00_llm_lazy
                 io_trace    TYPE REF TO zif_llm_00_trace OPTIONAL
@@ -140,6 +149,34 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
     mo_tool_doc = NEW zcl_llm_00_agent_t_doc( ).
     mo_tool_doc->set_context( mo_context ).
     mo_registry->register( mo_tool_doc ).
+
+    " Document management tools (session-aware for scope handling)
+    mo_tool_save_doc = NEW zcl_llm_00_agent_t_save_doc( ).
+    mo_tool_save_doc->set_session( mo_session ).
+    mo_registry->register( mo_tool_save_doc ).
+
+    mo_tool_read_doc = NEW zcl_llm_00_agent_t_read_doc( ).
+    mo_tool_read_doc->set_session( mo_session ).
+    mo_registry->register( mo_tool_read_doc ).
+
+    mo_tool_list_docs = NEW zcl_llm_00_agent_t_list_docs( ).
+    mo_tool_list_docs->set_session( mo_session ).
+    mo_registry->register( mo_tool_list_docs ).
+
+    mo_tool_elevate_doc = NEW zcl_llm_00_agent_t_elevate_doc( ).
+    mo_tool_elevate_doc->set_session( mo_session ).
+    mo_registry->register( mo_tool_elevate_doc ).
+
+    " Source citation tool (context-aware)
+    mo_tool_cite = NEW zcl_llm_00_agent_t_cite( ).
+    mo_tool_cite->set_context( mo_context ).
+    mo_registry->register( mo_tool_cite ).
+
+    " Knowledge base tools (session/document reuse)
+    mo_registry->register( NEW zcl_llm_00_agent_t_list_sess( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_srch_sess( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_sess_info( ) ).
+    mo_registry->register( NEW zcl_llm_00_agent_t_srch_docs( ) ).
   ENDMETHOD.
 
   METHOD build_system_prompt.
@@ -185,7 +222,16 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
           |- **get_pricing_procedure**: Get pricing procedure config\n| &&
           |- **run_report**: Run ABAP report and capture ALV output\n| &&
           |- **add_finding**: Record important discoveries\n| &&
-          |- **create_doc**: Generate markdown documentation\n\n| &&
+          |- **add_source**: Cite key objects consulted (included in final report as references)\n| &&
+          |- **create_doc**: Generate markdown documentation (in-memory artifact)\n| &&
+          |- **save_document**: Save document to persistent storage (SESSION/USER/GLOBAL scope)\n| &&
+          |- **read_document**: Read a saved document by ID or name\n| &&
+          |- **list_documents**: List documents in a scope\n| &&
+          |- **elevate_document**: Promote a document to higher scope (SESSION->USER->GLOBAL)\n| &&
+          |- **list_sessions**: List past investigation sessions (yours or all)\n| &&
+          |- **search_sessions**: Search/grep through past session content\n| &&
+          |- **get_session_info**: Get full details of a past session\n| &&
+          |- **search_documents**: Search through saved documents (knowledge base)\n\n| &&
           |## Large Response Handling\n| &&
           |When a tool returns a large result, it will be truncated and stored in a buffer.\n| &&
           |Use read_buffer(id, offset, length) or search_buffer(id, pattern) to access more.\n\n| &&

@@ -328,24 +328,16 @@ CLASS lcl_app IMPLEMENTATION.
 
     " Interactive continuation if paused
     IF lv_paused = abap_true.
-      " Build plan status text for popup
-      DATA lv_plan_text TYPE string.
-      lv_plan_text = |Investigation paused after { ls_result-iterations } iterations.\n\n|.
-      lv_plan_text = lv_plan_text && |Plan Status ({ lv_done }/{ lines( lt_plan ) } completed):\n|.
-      LOOP AT lt_plan INTO ls_p.
-        DATA(lv_st) = SWITCH string( ls_p-status
-          WHEN 'completed'   THEN '[DONE]'
-          WHEN 'in_progress' THEN '[WORKING]'
-          ELSE               '[PENDING]' ).
-        lv_plan_text = lv_plan_text && |{ lv_st } { ls_p-content }\n|.
-      ENDLOOP.
+      " Build short summary for popup (max 200 chars)
+      DATA lv_plan_summary TYPE c LENGTH 200.
+      lv_plan_summary = |Paused after { ls_result-iterations } iterations. Progress: { lv_done }/{ lines( lt_plan ) } completed.|.
 
       " Show popup with options
       DATA lv_answer TYPE c LENGTH 1.
       CALL FUNCTION 'POPUP_TO_CONFIRM'
         EXPORTING
           titlebar              = 'Max Iterations Reached'
-          text_question         = lv_plan_text
+          text_question         = lv_plan_summary
           text_button_1         = 'Continue'
           icon_button_1         = 'ICON_NEXT_OBJECT'
           text_button_2         = 'Stop'
@@ -361,7 +353,7 @@ CLASS lcl_app IMPLEMENTATION.
           DATA lv_hint TYPE string.
           cl_demo_output=>display( ). " Flush current output
 
-          DATA lv_hint_input TYPE string.
+          DATA lv_hint_input TYPE c LENGTH 100.
           CALL FUNCTION 'POPUP_TO_GET_ONE_VALUE'
             EXPORTING
               textline1   = 'Enter guidance hint (optional):'
