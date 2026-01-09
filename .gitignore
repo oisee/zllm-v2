@@ -1,0 +1,20 @@
+# MCP configuration (contains credentials)
+.mcp.json
+
+# A2A runtime state
+registered_agents.json
+task_agent_mapping.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.env
