@@ -34,6 +34,11 @@ CLASS zcl_llm_00_session_store DEFINITION PUBLIC FINAL CREATE PRIVATE.
       IMPORTING iv_session_id TYPE string
       RETURNING VALUE(rv_)    TYPE abap_bool.
 
+    "! Fast list - only returns session IDs and dates without parsing JSON
+    METHODS list_fast
+      IMPORTING iv_max     TYPE i DEFAULT 100
+      RETURNING VALUE(rt_) TYPE tt_session_info.
+
   PRIVATE SECTION.
     CLASS-DATA go_instance TYPE REF TO zcl_llm_00_session_store.
 
@@ -147,6 +152,25 @@ CLASS zcl_llm_00_session_store IMPLEMENTATION.
       WHERE bin = @c_bin AND name = @lv_filename
       INTO @DATA(lv_dummy).
     rv_ = xsdbool( sy-subrc = 0 ).
+  ENDMETHOD.
+
+  METHOD list_fast.
+    " Fast list - only DB read, no JSON parsing
+    SELECT name, cdate FROM zllm_00_bin
+      WHERE bin = @c_bin
+      ORDER BY cdate DESCENDING
+      INTO TABLE @DATA(lt_files)
+      UP TO @iv_max ROWS.
+
+    LOOP AT lt_files INTO DATA(ls_file).
+      DATA(lv_session_id) = CONV string( ls_file-name ).
+      REPLACE `.json` IN lv_session_id WITH ``.
+
+      APPEND VALUE #(
+        session_id = lv_session_id
+        created_at = CONV timestampl( ls_file-cdate )
+      ) TO rt_.
+    ENDLOOP.
   ENDMETHOD.
 
 ENDCLASS.

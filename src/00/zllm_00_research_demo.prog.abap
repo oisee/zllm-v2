@@ -4,6 +4,11 @@
 *&---------------------------------------------------------------------*
 REPORT zllm_00_research_demo.
 
+TABLES: sscrfields.
+
+* Function keys for selection screen
+SELECTION-SCREEN FUNCTION KEY 1.
+
 PARAMETERS:
   p_mode   TYPE c LENGTH 10 DEFAULT 'RUN' AS LISTBOX VISIBLE LENGTH 15,
   p_bin    TYPE string LOWER CASE,
@@ -11,6 +16,7 @@ PARAMETERS:
   p_quest  TYPE string LOWER CASE DEFAULT 'How does Vertex tax work?',
   p_pkg    TYPE string LOWER CASE,
   p_sessid TYPE string LOWER CASE,
+  p_hint   TYPE string LOWER CASE,
   p_maxitr TYPE i DEFAULT 15,
   p_debug  TYPE abap_bool AS CHECKBOX DEFAULT abap_false.
 
@@ -173,6 +179,7 @@ CLASS lcl_app DEFINITION.
                 iv_quest  TYPE string
                 iv_pkg    TYPE string
                 iv_sessid TYPE string
+                iv_hint   TYPE string
                 iv_maxitr TYPE i
                 iv_debug  TYPE abap_bool.
 
@@ -181,6 +188,7 @@ CLASS lcl_app DEFINITION.
       RAISING   zcx_s.
 
     METHODS run_investigation RAISING zcx_s.
+    METHODS continue_investigation RAISING zcx_s.
     METHODS load_session RAISING zcx_s.
     METHODS export_markdown RAISING zcx_s.
     METHODS get_trace RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_trace.
@@ -191,6 +199,7 @@ CLASS lcl_app DEFINITION.
     DATA mv_quest  TYPE string.
     DATA mv_pkg    TYPE string.
     DATA mv_sessid TYPE string.
+    DATA mv_hint   TYPE string.
     DATA mv_maxitr TYPE i.
     DATA mv_debug  TYPE abap_bool.
     DATA mo_trace  TYPE REF TO zif_llm_00_trace.
@@ -207,6 +216,7 @@ CLASS lcl_app IMPLEMENTATION.
     mv_quest  = iv_quest.
     mv_pkg    = iv_pkg.
     mv_sessid = iv_sessid.
+    mv_hint   = iv_hint.
     mv_maxitr = iv_maxitr.
     mv_debug  = iv_debug.
   ENDMETHOD.
@@ -215,6 +225,8 @@ CLASS lcl_app IMPLEMENTATION.
     CASE iv_mode.
       WHEN 'RUN'.
         run_investigation( ).
+      WHEN 'CONTINUE'.
+        continue_investigation( ).
       WHEN 'LIST'.
         lcl_handler=>run_list( ).
       WHEN 'LOAD'.
@@ -271,7 +283,14 @@ CLASS lcl_app IMPLEMENTATION.
       iv_max_iterations = mv_maxitr
     ).
 
-    cl_demo_output=>begin_section( 'Investigation Complete' ).
+    " Check if paused due to max iterations
+    DATA(lv_paused) = xsdbool( ls_result-answer = 'Max iterations reached' ).
+    IF lv_paused = abap_true.
+      cl_demo_output=>begin_section( 'Investigation PAUSED (Max Iterations)' ).
+    ELSE.
+      cl_demo_output=>begin_section( 'Investigation Complete' ).
+    ENDIF.
+
     cl_demo_output=>write( |Session ID: { ls_result-session_id }| ).
     DATA(lv_success) = COND string( WHEN ls_result-success = abap_true THEN 'Yes' ELSE 'No' ).
     cl_demo_output=>write( |Success: { lv_success }| ).
@@ -280,6 +299,95 @@ CLASS lcl_app IMPLEMENTATION.
 
     IF ls_result-error IS NOT INITIAL.
       cl_demo_output=>write( |Error: { ls_result-error }| ).
+    ENDIF.
+
+    " Show plan status
+    DATA(lo_session) = lo_agent->get_session( ).
+    IF lo_session IS BOUND.
+      DATA(lt_plan) = lo_session->get_plan( ).
+      IF lt_plan IS NOT INITIAL.
+        cl_demo_output=>begin_section( 'Plan Status' ).
+        DATA lv_done TYPE i.
+        DATA lv_pending TYPE i.
+        LOOP AT lt_plan INTO DATA(ls_p).
+          DATA(lv_mark) = SWITCH string( ls_p-status
+            WHEN 'completed'   THEN '[x]'
+            WHEN 'in_progress' THEN '[>]'
+            WHEN 'blocked'     THEN '[!]'
+            ELSE               '[ ]' ).
+          cl_demo_output=>write( |{ lv_mark } { ls_p-content }| ).
+          IF ls_p-status = 'completed'.
+            lv_done = lv_done + 1.
+          ELSE.
+            lv_pending = lv_pending + 1.
+          ENDIF.
+        ENDLOOP.
+        cl_demo_output=>write( |Progress: { lv_done }/{ lines( lt_plan ) } completed| ).
+      ENDIF.
+    ENDIF.
+
+    " Interactive continuation if paused
+    IF lv_paused = abap_true.
+      " Build plan status text for popup
+      DATA lv_plan_text TYPE string.
+      lv_plan_text = |Investigation paused after { ls_result-iterations } iterations.\n\n|.
+      lv_plan_text = lv_plan_text && |Plan Status ({ lv_done }/{ lines( lt_plan ) } completed):\n|.
+      LOOP AT lt_plan INTO ls_p.
+        DATA(lv_st) = SWITCH string( ls_p-status
+          WHEN 'completed'   THEN '[DONE]'
+          WHEN 'in_progress' THEN '[WORKING]'
+          ELSE               '[PENDING]' ).
+        lv_plan_text = lv_plan_text && |{ lv_st } { ls_p-content }\n|.
+      ENDLOOP.
+
+      " Show popup with options
+      DATA lv_answer TYPE c LENGTH 1.
+      CALL FUNCTION 'POPUP_TO_CONFIRM'
+        EXPORTING
+          titlebar              = 'Max Iterations Reached'
+          text_question         = lv_plan_text
+          text_button_1         = 'Continue'
+          icon_button_1         = 'ICON_NEXT_OBJECT'
+          text_button_2         = 'Stop'
+          icon_button_2         = 'ICON_CANCEL'
+          default_button        = '1'
+          display_cancel_button = 'X'
+        IMPORTING
+          answer                = lv_answer.
+
+      CASE lv_answer.
+        WHEN '1'. " Continue
+          " Ask for optional hint
+          DATA lv_hint TYPE string.
+          cl_demo_output=>display( ). " Flush current output
+
+          DATA lv_hint_input TYPE string.
+          CALL FUNCTION 'POPUP_TO_GET_ONE_VALUE'
+            EXPORTING
+              textline1   = 'Enter guidance hint (optional):'
+              titel       = 'Continue Investigation'
+              valuelength = 100
+            IMPORTING
+              value1      = lv_hint_input.
+
+          " Continue with hint
+          mv_sessid = ls_result-session_id.
+          mv_hint   = lv_hint_input.
+          continue_investigation( ).
+          RETURN. " Skip normal display since continue shows its own
+
+        WHEN '2'. " Stop
+          cl_demo_output=>begin_section( 'Investigation Stopped' ).
+          cl_demo_output=>write( |Session saved: { ls_result-session_id }| ).
+          cl_demo_output=>write( 'Use CONTINUE mode later to resume.' ).
+
+        WHEN 'A'. " Cancel - give hint only
+          cl_demo_output=>begin_section( 'How to Continue Later' ).
+          cl_demo_output=>write( |Session ID: { ls_result-session_id }| ).
+          cl_demo_output=>write( |1. Set P_MODE = "CONTINUE"| ).
+          cl_demo_output=>write( |2. Set P_SESSID = "{ ls_result-session_id }"| ).
+          cl_demo_output=>write( |3. Optionally set P_HINT| ).
+      ENDCASE.
     ENDIF.
 
     cl_demo_output=>begin_section( 'Answer' ).
@@ -398,18 +506,110 @@ CLASS lcl_app IMPLEMENTATION.
   METHOD get_trace.
     ro_ = mo_trace.
   ENDMETHOD.
+
+  METHOD continue_investigation.
+    IF mv_sessid IS INITIAL.
+      cl_demo_output=>write( 'Please provide Session ID in P_SESSID to continue' ).
+      cl_demo_output=>display( ).
+      RETURN.
+    ENDIF.
+
+    " Load existing session
+    DATA(lo_store) = zcl_llm_00_session_store=>get_instance( ).
+    DATA(lo_session) = lo_store->load( mv_sessid ).
+    IF lo_session IS NOT BOUND.
+      cl_demo_output=>write( |Session not found: { mv_sessid }| ).
+      cl_demo_output=>display( ).
+      RETURN.
+    ENDIF.
+
+    DATA(ls_data) = lo_session->get_data( ).
+
+    " Show current state before continuing
+    cl_demo_output=>begin_section( 'Continuing Session' ).
+    cl_demo_output=>write( |Session ID: { ls_data-session_id }| ).
+    cl_demo_output=>write( |Question: { ls_data-question }| ).
+    cl_demo_output=>write( |Status: { ls_data-status }| ).
+    IF mv_hint IS NOT INITIAL.
+      cl_demo_output=>write( |User hint: { mv_hint }| ).
+    ENDIF.
+
+    " Show current plan
+    DATA(lt_plan) = lo_session->get_plan( ).
+    IF lt_plan IS NOT INITIAL.
+      cl_demo_output=>begin_section( 'Current Plan' ).
+      LOOP AT lt_plan INTO DATA(ls_item).
+        DATA(lv_marker) = SWITCH string( ls_item-status
+          WHEN 'completed'   THEN '[x]'
+          WHEN 'in_progress' THEN '[>]'
+          WHEN 'blocked'     THEN '[!]'
+          ELSE               '[ ]' ).
+        cl_demo_output=>write( |{ lv_marker } { ls_item-content }| ).
+      ENDLOOP.
+    ENDIF.
+
+    " Create LLM and trace
+    DATA(lo_llm) = create_llm( ).
+    DATA(lv_trace_level) = COND i( WHEN mv_debug = abap_true THEN 3 ELSE 2 ).
+    mo_trace = zcl_llm_00_trace=>new( iv_level = lv_trace_level iv_console = abap_true ).
+
+    IF mv_debug = abap_true.
+      zcl_llm_00_llm_response=>_debug( iv_ = abap_true io_ = mo_trace ).
+      zcx_s=>_debug( abap_true ).
+    ENDIF.
+
+    " Create agent with packages from session
+    DATA lt_packages TYPE string_table.
+    LOOP AT ls_data-packages INTO DATA(lv_pkg).
+      APPEND lv_pkg TO lt_packages.
+    ENDLOOP.
+
+    DATA(lo_agent) = zcl_llm_00_research_agent=>new(
+      io_llm      = lo_llm
+      io_trace    = mo_trace
+      it_packages = lt_packages
+    ).
+
+    " Continue investigation with loaded session
+    DATA(ls_result) = lo_agent->continue(
+      io_session        = lo_session
+      iv_hint           = mv_hint
+      iv_max_iterations = mv_maxitr
+    ).
+
+    " Display results
+    cl_demo_output=>begin_section( 'Continuation Complete' ).
+    cl_demo_output=>write( |Session ID: { ls_result-session_id }| ).
+    DATA(lv_success) = COND string( WHEN ls_result-success = abap_true THEN 'Yes' ELSE 'No' ).
+    cl_demo_output=>write( |Success: { lv_success }| ).
+    cl_demo_output=>write( |Iterations: { ls_result-iterations }| ).
+    cl_demo_output=>write( |Tool Calls: { ls_result-tool_calls }| ).
+
+    IF ls_result-error IS NOT INITIAL.
+      cl_demo_output=>write( |Error: { ls_result-error }| ).
+    ENDIF.
+
+    cl_demo_output=>begin_section( 'Answer' ).
+    DATA(lv_html) = zcl_llm_00_markdown=>new( )->text( ls_result-answer ).
+    cl_demo_output=>write_html( lv_html ).
+
+    cl_demo_output=>display( ).
+  ENDMETHOD.
 ENDCLASS.
 
 *----------------------------------------------------------------------*
 INITIALIZATION.
+  sscrfields-functxt_01 = '@0S@Browse Sessions'.
+
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
       id     = 'P_MODE'
       values = VALUE vrm_values(
-        ( key = 'RUN'    text = 'Run Investigation' )
-        ( key = 'LIST'   text = 'List Sessions' )
-        ( key = 'LOAD'   text = 'Load Session' )
-        ( key = 'EXPORT' text = 'Export Markdown' )
+        ( key = 'RUN'      text = 'Run Investigation' )
+        ( key = 'CONTINUE' text = 'Continue Session' )
+        ( key = 'LIST'     text = 'List Sessions' )
+        ( key = 'LOAD'     text = 'Load Session' )
+        ( key = 'EXPORT'   text = 'Export Markdown' )
       ).
   p_bin = |$ZRAY_{ sy-uname }|.
 
@@ -417,6 +617,13 @@ AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_layout.
   p_layout = cl_salv_layout_service=>f4_layouts(
     s_key    = VALUE #( report = sy-repid handle = '0100' )
     restrict = if_salv_c_layout=>restrict_none )-layout.
+
+AT SELECTION-SCREEN.
+  CASE sy-ucomm.
+    WHEN 'FC01'.
+      " Launch session browser
+      SUBMIT zllm_00_session_browser VIA SELECTION-SCREEN AND RETURN.
+  ENDCASE.
 
 *----------------------------------------------------------------------*
 START-OF-SELECTION.
@@ -426,6 +633,7 @@ START-OF-SELECTION.
     iv_quest  = p_quest
     iv_pkg    = p_pkg
     iv_sessid = p_sessid
+    iv_hint   = p_hint
     iv_maxitr = p_maxitr
     iv_debug  = p_debug
   ).

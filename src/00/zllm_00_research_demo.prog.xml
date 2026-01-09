@@ -16,6 +16,76 @@
      <ENTRY>Research Agent Demo</ENTRY>
      <LENGTH>19</LENGTH>
     </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_BIN</KEY>
+     <ENTRY>Bin Package</ENTRY>
+     <LENGTH>19</LENGTH>
+     <SPLIT>P_BIN</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_DEBUG</KEY>
+     <ENTRY>Debug Mode</ENTRY>
+     <LENGTH>18</LENGTH>
+     <SPLIT>P_DEBUG</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_ENV</KEY>
+     <ENTRY>Environment File</ENTRY>
+     <LENGTH>24</LENGTH>
+     <SPLIT>P_ENV</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_HINT</KEY>
+     <ENTRY>User Hint</ENTRY>
+     <LENGTH>17</LENGTH>
+     <SPLIT>P_HINT</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_LAYOUT</KEY>
+     <ENTRY>ALV Layout</ENTRY>
+     <LENGTH>18</LENGTH>
+     <SPLIT>P_LAYOUT</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_MAXITR</KEY>
+     <ENTRY>Max Iterations</ENTRY>
+     <LENGTH>22</LENGTH>
+     <SPLIT>P_MAXITR</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_MODE</KEY>
+     <ENTRY>Mode</ENTRY>
+     <LENGTH>12</LENGTH>
+     <SPLIT>P_MODE</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_PKG</KEY>
+     <ENTRY>Filter Package</ENTRY>
+     <LENGTH>22</LENGTH>
+     <SPLIT>P_PKG</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_QUEST</KEY>
+     <ENTRY>Question</ENTRY>
+     <LENGTH>16</LENGTH>
+     <SPLIT>P_QUEST</SPLIT>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_SESSID</KEY>
+     <ENTRY>Session ID</ENTRY>
+     <LENGTH>18</LENGTH>
+     <SPLIT>P_SESSID</SPLIT>
+    </item>
    </TPOOL>
   </asx:values>
  </asx:abap>

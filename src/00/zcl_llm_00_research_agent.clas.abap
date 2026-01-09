@@ -25,6 +25,13 @@ CLASS zcl_llm_00_research_agent DEFINITION PUBLIC FINAL CREATE PRIVATE.
       RETURNING VALUE(rs_)        TYPE ts_result
       RAISING   zcx_s.
 
+    METHODS continue
+      IMPORTING io_session        TYPE REF TO zif_llm_00_session
+                iv_hint           TYPE string OPTIONAL
+                iv_max_iterations TYPE i DEFAULT 20
+      RETURNING VALUE(rs_)        TYPE ts_result
+      RAISING   zcx_s.
+
     METHODS get_context
       RETURNING VALUE(ro_) TYPE REF TO zif_llm_00_agent_ctx.
 
@@ -242,6 +249,122 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
       ).
     ENDLOOP.
 
+    " Determine verdict - check if max iterations was hit
+    DATA lv_verdict TYPE string.
+    DATA lv_feedback TYPE string.
+    IF ls_exec_result-success = abap_true.
+      lv_verdict = 'COMPLETE'.
+      mo_session->set_status( zif_llm_00_session=>c_status_complete ).
+    ELSEIF ls_exec_result-answer = 'Max iterations reached'.
+      lv_verdict = 'PAUSED'.
+      lv_feedback = |Paused after { ls_exec_result-iterations } iterations. Use CONTINUE mode to resume.|.
+      mo_session->set_status( zif_llm_00_session=>c_status_paused ).
+    ELSE.
+      lv_verdict = 'ERROR'.
+      lv_feedback = ls_exec_result-error.
+    ENDIF.
+
+    mo_session->end_hyper_run(
+      iv_verdict  = lv_verdict
+      iv_feedback = lv_feedback
+    ).
+
+    " Set answer (intermediate or final) and save session
+    mo_session->set_answer( ls_exec_result-answer ).
+    zcl_llm_00_session_store=>get_instance( )->save( mo_session ).
+
+    " Build result
+    rs_-success    = ls_exec_result-success.
+    rs_-answer     = ls_exec_result-answer.
+    rs_-iterations = ls_exec_result-iterations.
+    rs_-tool_calls = ls_exec_result-tool_calls.
+    rs_-error      = ls_exec_result-error.
+    rs_-findings   = mo_context->get_findings( ).
+    rs_-artifacts  = mo_context->get_artifacts( ).
+    rs_-session_id = mo_session->get_id( ).
+  ENDMETHOD.
+
+  METHOD continue.
+    " Use provided session
+    mo_session = io_session.
+    DATA(ls_data) = mo_session->get_data( ).
+
+    " Restore context from session
+    mo_context->reset( ).
+    mo_context->set_question( ls_data-question ).
+    mo_context->set_packages( ls_data-packages ).
+
+    " Update plan tool with session reference
+    IF mo_tool_plan IS BOUND.
+      mo_tool_plan->set_session( mo_session ).
+    ENDIF.
+
+    " Build continuation prompt with plan state
+    DATA(lv_prompt) = build_system_prompt( ls_data-question ).
+
+    " Add current plan state
+    DATA(lt_plan) = mo_session->get_plan( ).
+    IF lt_plan IS NOT INITIAL.
+      lv_prompt = lv_prompt && |\n## CONTINUATION - Current Plan Status:\n|.
+      LOOP AT lt_plan INTO DATA(ls_item).
+        DATA(lv_status) = SWITCH string( ls_item-status
+          WHEN 'completed'   THEN '[DONE]'
+          WHEN 'in_progress' THEN '[IN PROGRESS]'
+          WHEN 'blocked'     THEN '[BLOCKED]'
+          ELSE               '[PENDING]' ).
+        lv_prompt = lv_prompt && |{ lv_status } { ls_item-content }\n|.
+      ENDLOOP.
+    ENDIF.
+
+    " Add existing findings summary
+    DATA(lt_findings) = ls_data-findings.
+    IF lt_findings IS NOT INITIAL.
+      lv_prompt = lv_prompt && |\n## Findings so far ({ lines( lt_findings ) }):\n|.
+      LOOP AT lt_findings INTO DATA(ls_f).
+        lv_prompt = lv_prompt && |- [{ ls_f-category }] { ls_f-title }\n|.
+      ENDLOOP.
+    ENDIF.
+
+    lv_prompt = lv_prompt &&
+      |\n## Instructions:\n| &&
+      |Continue the investigation from where you left off.\n| &&
+      |The session was paused after reaching max iterations.\n| &&
+      |Review your plan, update status as needed, and continue working.\n| &&
+      |Focus on completing pending items.\n|.
+
+    " Add user hint if provided
+    IF iv_hint IS NOT INITIAL.
+      lv_prompt = lv_prompt && |\n## User Guidance:\n{ iv_hint }\n|.
+    ENDIF.
+
+    lv_prompt = lv_prompt && |\nQuestion: { ls_data-question }|.
+
+    " Start new hypervisor run
+    mo_session->start_hyper_run( ).
+
+    " Create executor
+    DATA(lo_executor) = zcl_llm_00_executor=>new(
+      io_llm      = mo_llm
+      io_registry = mo_registry
+      io_trace    = mo_trace
+      io_session  = mo_session
+    ).
+
+    " Run continuation
+    DATA(ls_exec_result) = lo_executor->run(
+      iv_prompt         = lv_prompt
+      iv_max_iterations = iv_max_iterations
+    ).
+
+    " Copy findings from context to session
+    LOOP AT mo_context->get_findings( ) INTO DATA(ls_finding).
+      mo_session->add_finding(
+        iv_category = ls_finding-category
+        iv_title    = ls_finding-title
+        iv_content  = ls_finding-description
+      ).
+    ENDLOOP.
+
     " End hypervisor run
     DATA(lv_verdict) = COND string(
       WHEN ls_exec_result-success = abap_true THEN 'COMPLETE'
@@ -252,8 +375,10 @@ CLASS zcl_llm_00_research_agent IMPLEMENTATION.
       iv_feedback = ls_exec_result-error
     ).
 
-    " Set final answer and save session
-    mo_session->set_answer( ls_exec_result-answer ).
+    " Update answer and save
+    IF ls_exec_result-answer IS NOT INITIAL.
+      mo_session->set_answer( ls_exec_result-answer ).
+    ENDIF.
     zcl_llm_00_session_store=>get_instance( )->save( mo_session ).
 
     " Build result
