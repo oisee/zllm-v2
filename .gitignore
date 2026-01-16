@@ -1,6 +1,6 @@
 # MCP configuration (contains credentials)
 .mcp.json
-
+./docs/plplpl.md
 # A2A runtime state
 registered_agents.json
 task_agent_mapping.json
