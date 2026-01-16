@@ -1,6 +1,6 @@
 CLASS zcl_llm_00_json DEFINITION
   PUBLIC
-  INHERITING FROM /ui2/cl_json
+  INHERITING FROM zcl_llm_00_json_base
   FINAL
   CREATE PUBLIC .
 
