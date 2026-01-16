@@ -20,13 +20,13 @@ CLASS ZCL_LLM_00_YAML IMPLEMENTATION.
 *  - model_name: azure-mistral
 *    litellm_params:
 *      model: groq/mistral-large
-*      api_key: fmREitkF1kRyG9hrrkbbmt9RVobGfvWk
+*      api_key: <YOUR_API_KEY>
 *      api_base: https://mistral-large-dep-serverless.francecentral.inference.ai.azure.com/v1/
 *      rpm: 500
 *  - model_name: groq
 *    litellm_params:
 *      model: groq/mixtral-8x7b-32768
-*      api_key: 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
+*      api_key: <YOUR_API_KEY>
 *      api_base: https://api.groq.com/openai/v1/
 *      rpm: 500
 

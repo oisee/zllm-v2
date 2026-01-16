@@ -1,3 +1,7 @@
+> [!WARNING]
+> # 🚧 UNDER CONSTRUCTION 🚧
+> **This is v2 (unstable).** For stable version, see [ZLLM v1](https://github.com/your-org/zllm)
+
 # ZLLM-V2
 
 ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
@@ -288,7 +292,7 @@ The session tracking lays groundwork for a **hypervisor pattern**:
 
 ## Ollama Model Compatibility
 
-See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for details.
+See [docs/ollama/ollama-model-compatibility.md](docs/ollama/ollama-model-compatibility.md) for details.
 
 ### Recommended Models
 
@@ -306,7 +310,7 @@ See [docs/ollama-model-compatibility.md](docs/ollama-model-compatibility.md) for
 - [Investigation Tools Brainstorm](docs/2026-01-04-investigation-tools-brainstorm.md)
 - [Tool Security Design](docs/2026-01-05-tool-security-design.md)
 - [Research Agent Plan](docs/2026-01-03-001-abap-research-agent-plan.md)
-- [Ollama Compatibility](docs/ollama-model-compatibility.md)
+- [Ollama Compatibility](docs/ollama/ollama-model-compatibility.md)
 
 ## Reports
 
