@@ -6,7 +6,45 @@
 
 ABAP LLM Framework with Tool Calling, Research Agent, and Session Tracking.
 
-**Release v1.2.0** - 2026-01-09
+**Release v1.3.0** - 2026-01-26
+
+## What's New in v1.3.0
+
+### Web-Based Research Terminal ($ZLLM_05)
+- **Interactive xterm.js terminal** in browser
+- **WebSocket streaming** of agent tool calls and results
+- **Real-time progress** with ANSI colors (dim for trace, normal for answers)
+- **Session continuity** for follow-up questions
+- **Rate limit handling** with retry mechanism
+- **Document preview** when agent creates/saves documents
+
+```
++==========================================================+
+|          ZLLM Research Terminal                          |
+|          Type your question and press Enter              |
++==========================================================+
+
+> how does $ZLLM_05 work?
+
+[write_plan] {"items":"[{\"content\": \"Search for objects...
+  -> Plan updated: 4 items (completed:0 in_progress:1 pending:3)
+[search_object] {"pattern":"*","package":"$ZLLM_05"}
+  -> Found 7 objects: ZCL_LLM_05_HTTP_HANDLER, ZCL_LLM_05_APC...
+[get_source] {"name": "ZCL_LLM_05_APC", "type": "CLAS"}
+  -> CLASS zcl_llm_05_apc DEFINITION PUBLIC INHERITING FROM...
+
+--- Document: How $ZLLM_05 Works ---
+## Overview
+The $ZLLM_05 package provides HTTP and WebSocket infrastructure...
+--- End Document ---
+
+Answer:
+The $ZLLM_05 package implements an HTTP and WebSocket-based
+integration infrastructure in SAP...
+
+[11 iterations, 20 tool calls]
+Session: 2026-01-
+```
 
 ## What's New in v1.2.0
 
@@ -96,6 +134,11 @@ $ZLLM_00/
     ├── ZLLM_00_AGENT_DEMO        - Research agent demo
     ├── ZLLM_00_RESEARCH_DEMO     - Session tracking demo
     └── ZLLM_00_GAME_AGENT_DEMO   - AI plays text adventures (NEW)
+
+$ZLLM_05/  (NEW - Web Terminal)
+├── ZCL_LLM_05_HTTP_HANDLER  - HTTP handler serving xterm.js terminal
+├── ZCL_LLM_05_APC           - WebSocket (APC) handler for agent communication
+└── ZCL_LLM_05_TRACE_WS      - WebSocket trace implementation
 ```
 
 ## Agent Tools (18 Total)
@@ -190,6 +233,31 @@ The AI agent explores text adventure games (Zork, etc.) using:
 - **signal** tool: communicate DONE/STUCK/BORED/NOTE
 
 Watch the AI explore, solve puzzles, and signal when it's done!
+
+### 5. Web-Based Research Terminal (NEW)
+
+**Setup:**
+
+1. Create SICF service at `/sap/bc/zllm_terminal`:
+   - Transaction: SICF
+   - Handler: `ZCL_LLM_05_HTTP_HANDLER`
+
+2. Create APC application `ZLLM_AGENT`:
+   - Transaction: SAPC
+   - Application Class: `ZCL_LLM_05_APC`
+   - Connection Type: WebSocket
+
+3. Access terminal:
+   ```
+   http://<host>:<port>/sap/bc/zllm_terminal?sap-client=<client>
+   ```
+
+**Usage:**
+- Type your question directly in the terminal and press Enter
+- Tool calls appear in dim color, final answer in normal color
+- Documents are previewed when created/saved
+- Session persists for follow-up questions
+- On rate limit (429), press Enter to retry
 
 ## Session Hierarchy
 
@@ -321,6 +389,16 @@ See [docs/ollama/ollama-model-compatibility.md](docs/ollama/ollama-model-compati
 - [Buffer System](reports/2026-01-03-006-buffer-system.md)
 
 ## Changelog
+
+### v1.3.0 (2026-01-26)
+- **Web-Based Research Terminal** (`$ZLLM_05`)
+  - Interactive xterm.js terminal in browser
+  - WebSocket streaming of agent tool calls and results
+  - Real-time progress with ANSI colors (dim for trace, normal for answers)
+  - Session continuity for follow-up questions
+  - Rate limit handling with retry mechanism
+  - Document preview when agent creates/saves documents
+- New classes: `ZCL_LLM_05_HTTP_HANDLER`, `ZCL_LLM_05_APC`, `ZCL_LLM_05_TRACE_WS`
 
 ### v1.2.0 (2026-01-09)
 - **A2A Protocol**: Google Agent-to-Agent interoperability
